@@ -36,3 +36,41 @@ export const usd = (cents: number) => dollars.format(cents / 100);
 
 /** "₹1,005" for rupee prices, "≈ ₹1,005" when converted from another currency. */
 export const priceLabel = (o: { price: number; currency: string }) => (o.currency === 'INR' ? inr(o.price) : `≈ ${inr(o.price)}`);
+
+export interface SteamVerdict {
+  label: string; // Steam's own wording, e.g. "Very Positive"
+  pct: number; // share of reviews recommending the game
+  total: number;
+  tone: 'pos' | 'mixed' | 'neg';
+}
+
+/** A Steam rating in Steam's words, using Steam's thresholds. Null under 10 reviews, where Steam gives no verdict. */
+export function steamVerdict(r: { up: number; down: number } | null): SteamVerdict | null {
+  const total = r ? r.up + r.down : 0;
+  if (!r || total < 10) return null;
+  const pct = Math.floor((r.up / total) * 100);
+  const label =
+    pct >= 80
+      ? pct >= 95 && total >= 500
+        ? 'Overwhelmingly Positive'
+        : total >= 50
+          ? 'Very Positive'
+          : 'Positive'
+      : pct >= 70
+        ? 'Mostly Positive'
+        : pct >= 40
+          ? 'Mixed'
+          : pct >= 20
+            ? 'Mostly Negative'
+            : total >= 500
+              ? 'Overwhelmingly Negative'
+              : total >= 50
+                ? 'Very Negative'
+                : 'Negative';
+  return { label, pct, total, tone: pct >= 70 ? 'pos' : pct >= 40 ? 'mixed' : 'neg' };
+}
+
+const count = new Intl.NumberFormat('en-IN');
+
+/** 12,34,567 — a count with Indian digit grouping. */
+export const num = (n: number) => count.format(n);

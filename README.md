@@ -15,6 +15,8 @@ One Cloudflare Worker does everything, on the free plan:
 | GOG | Price for games sold on GOG, found by exact title | `catalog.gog.com` with `countryCode=IN`. GOG charges Indian buyers in **USD**, so the site shows the dollar price and a rupee estimate marked ≈, at the day's rate from open.er-api.com |
 | Epic | INR prices for the ~150–350 games Epic is featuring (sales, top sellers, new releases), with sale end dates; free giveaways | Epic's public storefront feed and free-games feed for India. Its store search is bot-protected and is not used. The storefront feed is 1.7 MB, so a GitHub Action fetches it and posts the prices to the Worker (`scripts/epic-feed.mjs`) |
 | Microsoft Store | INR prices for the PC version, with sale end dates, found by exact title | Microsoft's public store catalogue for India (`displaycatalog.mp.microsoft.com`) |
+| Steam ratings | Each game's share of positive Steam reviews, refreshed weekly, shown in Steam's own words (Very Positive, Mixed…) | Steam's review histogram (`appreviewhistogram`), summed; its `appreviews` endpoint redirects servers away |
+| PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
 
 History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
 
@@ -25,6 +27,8 @@ The catalogue grows two ways: the fetcher adds games from Steam's India specials
 ## What players can do
 
 - Compare Steam and GOG prices in rupees, with a Steam price history chart
+- See each game's Steam rating and whether it's included with PC Game Pass
+- Filter deals by store, genre, price ceiling or Game Pass, and sort by discount, price, rating or name
 - Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free
 - Review games (one review each, editable) and discuss them in threaded comments
 - Delete their own reviews and comments, or their whole account (menu under their picture)

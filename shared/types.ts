@@ -29,6 +29,8 @@ export interface Game {
   gogChecked: boolean; // false until the fetcher has looked the game up on GOG
   msChecked: boolean; // same, for Microsoft Store
   steamChecked: boolean; // false for a game first seen on Epic until we have searched Steam for it
+  rating: { up: number; down: number } | null; // Steam reviews recommending it or not, all languages
+  gamePass: boolean; // included with PC Game Pass in India
 }
 
 export interface Giveaway {

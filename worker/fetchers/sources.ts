@@ -3,6 +3,10 @@
 //  - Steam appdetails with cc=in returns INR, and accepts many app IDs when filtered to price_overview.
 //  - Epic's catalogue search is behind a bot challenge; only its free-games feed is reachable from a server.
 //  - GOG charges Indian buyers in USD, so its prices are converted with the day's rate and labelled.
+// Checked on 2 Nov 2026:
+//  - Steam's appreviews endpoint redirects to the store's home page; its review histogram answers, with monthly totals.
+//  - Microsoft's product details run to 50 KB a product, too much to fetch for all ~500 Game Pass games, so Game Pass
+//    is matched by product id against the ids found while pricing the game on Microsoft Store.
 
 const UA = 'GamingINR price tracker (+https://github.com/)';
 
@@ -94,6 +98,25 @@ export async function steamDetails(appId: number): Promise<SteamDetails | null> 
     image: d.data.header_image ?? null,
     price: po && po.currency === 'INR' ? { final: po.final, initial: po.initial } : null,
   };
+}
+
+export interface SteamRating {
+  up: number;
+  down: number;
+}
+
+/** Every Steam review's thumbs up or down, summed from Steam's monthly review histogram. Null when the game has none. */
+export async function steamRating(appId: number): Promise<SteamRating | null> {
+  type R = { success: number; results?: { rollups?: { recommendations_up: number; recommendations_down: number }[] } };
+  const d = await getJson<R>(`https://store.steampowered.com/appreviewhistogram/${appId}?l=english&review_score_preference=0`);
+  if (d.success !== 1 || !d.results?.rollups) return null;
+  let up = 0;
+  let down = 0;
+  for (const r of d.results.rollups) {
+    up += r.recommendations_up;
+    down += r.recommendations_down;
+  }
+  return up + down > 0 ? { up, down } : null;
 }
 
 export interface SteamSearchHit {
@@ -252,30 +275,43 @@ function msPrice(p: MsProduct, now = Date.now()) {
   return best;
 }
 
-/** Finds the PC game on Microsoft Store India by exact title (or its Standard Edition) and prices it. */
-export async function msLookup(title: string): Promise<MsMatch | null> {
+/**
+ * Finds the PC game on Microsoft Store India by exact title (or its Standard Edition) and prices it.
+ * `family` is every product id for the game and its editions, which is how PC Game Pass lists it.
+ */
+export async function msLookup(title: string): Promise<{ match: MsMatch | null; family: string[] }> {
   type Suggest = { Results?: { Products: { ProductId: string; Title: string; Type: string }[] }[] };
   const s = await getJson<Suggest>(
     `https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest?market=IN&languages=en-IN&query=${encodeURIComponent(title)}&productFamilyNames=Games`,
   );
   const want = normalizeTitle(title);
   const names = [want, `${want} standard edition`];
-  const ids = (s.Results ?? [])
-    .flatMap((r) => r.Products)
-    .filter((p) => p.Type === 'Game' && names.includes(normalizeTitle(p.Title)))
+  // normalizeTitle leaves only letters, digits and spaces, so `want` is safe inside a pattern.
+  const edition = new RegExp(`^${want}( [a-z0-9 ]*edition| for windows| windows| pc)?$`);
+  const games = (s.Results ?? []).flatMap((r) => r.Products).filter((p) => p.Type === 'Game');
+  const family = [...new Set(games.filter((p) => edition.test(normalizeTitle(p.Title))).map((p) => p.ProductId))];
+  const ids = games
+    .filter((p) => names.includes(normalizeTitle(p.Title)))
     .sort((a, b) => names.indexOf(normalizeTitle(a.Title)) - names.indexOf(normalizeTitle(b.Title)))
     .map((p) => p.ProductId)
     .slice(0, 4);
-  if (ids.length === 0) return null;
+  if (ids.length === 0) return { match: null, family };
   const d = await getJson<{ Products: MsProduct[] }>(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.join(',')}&market=IN&languages=en-IN`);
   // The base product is often unpriced and its Standard Edition carries the price; PC status can sit on either.
   const products = ids.map((id) => d.Products.find((p) => p.ProductId === id)).filter((p): p is MsProduct => !!p);
-  if (!products.some(msOnPc)) return null;
+  if (!products.some(msOnPc)) return { match: null, family };
   for (const p of products) {
     const price = msPrice(p);
-    if (price && msOnPc(p)) return { id: p.ProductId, ...price };
+    if (price && msOnPc(p)) return { match: { id: p.ProductId, ...price }, family };
   }
-  return null;
+  return { match: null, family };
+}
+
+/** Microsoft Store product ids of every PC game in PC Game Pass for India (about 500). */
+export async function gamePassIds(): Promise<string[]> {
+  // "All PC Games", the list xbox.com/play shows for PC Game Pass.
+  const d = await getJson<{ id?: string }[]>('https://catalog.gamepass.com/sigls/v2?id=fdd9e2a7-0fee-49f6-ad69-4354098401ff&language=en-us&market=IN');
+  return d.flatMap((x) => (x.id ? [x.id] : []));
 }
 
 // ---------- Exchange rate ----------

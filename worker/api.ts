@@ -8,12 +8,12 @@ import { linkSteam, priceStatements, slugify, titlesWithoutSteam } from './refre
 
 // ---------- catalogue (public) ----------
 
-interface GameRow { slug: string; steam_app_id: number | null; title: string; developer: string | null; year: number | null; genres: string; image: string | null; gog_checked_at: string | null; ms_checked_at: string | null; steam_checked_at: string | null; home_store: StoreId }
+interface GameRow { slug: string; steam_app_id: number | null; title: string; developer: string | null; year: number | null; genres: string; image: string | null; gog_checked_at: string | null; ms_checked_at: string | null; steam_checked_at: string | null; home_store: StoreId; steam_up: number | null; steam_down: number | null; game_pass: number }
 interface OfferRow { game_slug: string; store: StoreId; price: number; base: number; currency: 'INR' | 'USD'; price_minor: number | null; url: string; ends_at: string | null; updated_at: string }
 
 export async function catalog(env: Env) {
   const [games, offers, lows, firsts, giveaways, meta] = await env.DB.batch([
-    env.DB.prepare('SELECT slug, steam_app_id, title, developer, year, genres, image, gog_checked_at, ms_checked_at, steam_checked_at, home_store FROM games'),
+    env.DB.prepare('SELECT slug, steam_app_id, title, developer, year, genres, image, gog_checked_at, ms_checked_at, steam_checked_at, home_store, steam_up, steam_down, game_pass FROM games'),
     // Epic prices come from a rotating feed; one not seen for 10 days may have changed, so it is left out.
     env.DB.prepare(
       `SELECT game_slug, store, price, base, currency, price_minor, url, ends_at, updated_at FROM offers
@@ -78,6 +78,8 @@ export async function catalog(env: Env) {
       gogChecked: g.gog_checked_at != null,
       msChecked: g.ms_checked_at != null,
       steamChecked: g.steam_app_id != null || g.steam_checked_at != null,
+      rating: g.steam_up != null && g.steam_down != null ? { up: g.steam_up, down: g.steam_down } : null,
+      gamePass: g.game_pass === 1,
     });
   }
 

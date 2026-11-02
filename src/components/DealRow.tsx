@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { STORES, type Deal } from '../lib/catalog';
 import { inr, priceLabel } from '../lib/format';
-import { Cover, WishButton } from './bits';
+import { Cover, GamePassTag, SteamScore, WishButton } from './bits';
 
 export const DealRow = motion.create(
   forwardRef<HTMLLIElement, { deal: Deal }>(function DealRow({ deal }, ref) {
@@ -16,7 +16,11 @@ export const DealRow = motion.create(
           <Link to={`/game/${game.slug}`} className="row-link t">
             {game.title}
           </Link>
-          <div className="sub">{atLow ? <span className="drop">Lowest price we’ve recorded</span> : game.genres.join(' · ') || ' '}</div>
+          <div className="sub">
+            <SteamScore rating={game.rating} compact />
+            {game.gamePass && <GamePassTag />}
+            {atLow ? <span className="drop">Lowest price we’ve recorded</span> : game.genres.join(' · ') || ' '}
+          </div>
         </div>
         <div className="store">{STORES[best.store].name}</div>
         <div className="prices">

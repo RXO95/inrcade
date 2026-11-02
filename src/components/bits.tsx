@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
-import { Heart } from 'lucide-react';
+import { Heart, ThumbsUp } from 'lucide-react';
 import { actions, getSaved, requireSignIn, useSaved } from '../lib/store';
 import { api } from '../lib/api';
-import { inr } from '../lib/format';
+import { inr, num, steamVerdict } from '../lib/format';
 import { toast } from './Toasts';
 import type { Game } from '../lib/catalog';
 
@@ -255,6 +255,40 @@ export function ReportButton({ kind, id }: { kind: 'review' | 'comment'; id: num
       <button type="button" className="link-btn" onClick={() => setOpen(false)}>
         Cancel
       </button>
+    </span>
+  );
+}
+
+const TONE_PILL = { pos: 'pill-pos', mixed: 'pill-warn', neg: 'pill-neg' } as const;
+
+/** Steam's verdict on a game: its wording and share on game pages, just the share in lists. Nothing under 10 reviews. */
+export function SteamScore({ rating, compact = false }: { rating: Game['rating']; compact?: boolean }) {
+  const v = steamVerdict(rating);
+  if (!v) return null;
+  if (compact) {
+    return (
+      <span className={`score score-${v.tone}`} title={`${v.label} on Steam: ${v.pct}% of ${num(v.total)} reviews`}>
+        <ThumbsUp size={12} aria-hidden />
+        {v.pct}%<span className="visually-hidden"> of Steam reviews are positive</span>
+      </span>
+    );
+  }
+  return (
+    <span className="rating">
+      <span className={`pill ${TONE_PILL[v.tone]}`}>{v.label}</span>
+      <span className="muted small">
+        {v.pct}% of {num(v.total)} Steam reviews
+      </span>
+    </span>
+  );
+}
+
+export const GAME_PASS_URL = 'https://www.xbox.com/en-IN/xbox-game-pass/pc';
+
+export function GamePassTag() {
+  return (
+    <span className="tag-gp" title="Included with PC Game Pass">
+      Game Pass
     </span>
   );
 }

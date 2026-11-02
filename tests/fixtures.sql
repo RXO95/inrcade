@@ -44,3 +44,8 @@ INSERT INTO offers (game_slug, store, price, base, currency, price_minor, base_m
 INSERT INTO price_history (game_slug, store, date, price) VALUES
 ('alan-wake-2', 'epic', date('now', '-45 days'), 2748),
 ('alan-wake-2', 'epic', date('now'), 824);
+
+-- Steam ratings and PC Game Pass.
+UPDATE games SET steam_up = 296116, steam_down = 6710, rating_at = datetime('now'), game_pass = 1 WHERE slug = 'hades';
+UPDATE games SET steam_up = 9400, steam_down = 380, rating_at = datetime('now') WHERE slug = 'hollow-knight';
+UPDATE games SET steam_up = 120, steam_down = 80, rating_at = datetime('now') WHERE slug = 'dead-cells';

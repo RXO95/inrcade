@@ -3,24 +3,30 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { STORES, type CatalogData, type Deal, type StoreId } from '../lib/catalog';
 import { DealRow } from '../components/DealRow';
 import { CatalogGate } from '../components/Gate';
-import { discountPct } from '../lib/format';
+import { discountPct, inr, steamVerdict } from '../lib/format';
 import { UpdatedNote } from './Home';
 
-type Filter = 'all' | 'sale' | 'lows' | 'under500';
-type Sort = 'pct' | 'price' | 'title';
+type Filter = 'all' | 'sale' | 'lows' | 'gamepass';
+type Sort = 'pct' | 'price' | 'rating' | 'title';
 
 const FILTERS: { id: Filter; label: string; test: (d: Deal) => boolean }[] = [
   { id: 'all', label: 'All games', test: () => true },
   { id: 'sale', label: 'On sale', test: (d) => d.pct > 0 },
   { id: 'lows', label: 'Lowest recorded', test: (d) => d.atLow },
-  { id: 'under500', label: 'Under ₹500', test: (d) => d.best.price < 500 },
+  { id: 'gamepass', label: 'PC Game Pass', test: (d) => d.game.gamePass },
 ];
 
 const SORTS: Record<Sort, { label: string; fn: (a: Deal, b: Deal) => number }> = {
   pct: { label: 'Biggest discount', fn: (a, b) => b.pct - a.pct || a.best.price - b.best.price },
   price: { label: 'Lowest price', fn: (a, b) => a.best.price - b.best.price },
+  rating: { label: 'Best rated', fn: (a, b) => score(b) - score(a) || b.pct - a.pct },
   title: { label: 'Name, A to Z', fn: (a, b) => a.game.title.localeCompare(b.game.title) },
 };
+
+/** Steam's share of positive reviews, for sorting; games with few reviews sort last. */
+const score = (d: Deal) => (d.game.rating && d.game.rating.up + d.game.rating.down >= 50 ? (steamVerdict(d.game.rating)?.pct ?? -1) : -1);
+
+const PRICE_CAPS = [250, 500, 1000, 2000];
 
 export default function Deals() {
   return <CatalogGate title="Deals">{(data) => <DealsBody data={data} />}</CatalogGate>;
@@ -31,6 +37,8 @@ function DealsBody({ data }: { data: CatalogData }) {
   const filter = (params.get('show') as Filter) || 'all';
   const sort = (params.get('sort') as Sort) || 'pct';
   const store = (params.get('store') as StoreId | 'any') || 'any';
+  const genre = params.get('genre') || 'any';
+  const cap = Number(params.get('max')) || 0;
 
   const set = (k: string, v: string, dflt: string) => {
     const next = new URLSearchParams(params);
@@ -42,6 +50,11 @@ function DealsBody({ data }: { data: CatalogData }) {
   const counts = FILTERS.map((f) => data.deals.filter((d) => f.test(d)).length);
   const current = FILTERS.find((f) => f.id === filter) ?? FILTERS[0];
 
+  // Genres Steam lists for the games we price, most common first.
+  const genreCounts = new Map<string, number>();
+  for (const d of data.deals) for (const g of d.game.genres) genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+  const genres = [...genreCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
   const list = data.deals
     .filter((d) => store === 'any' || d.game.offers.some((o) => o.store === store))
     .map((d) => {
@@ -50,7 +63,11 @@ function DealsBody({ data }: { data: CatalogData }) {
       return { ...d, best, pct: discountPct(best.price, d.game.base ?? best.base) };
     })
     .filter((d) => current.test(d))
+    .filter((d) => genre === 'any' || d.game.genres.includes(genre))
+    .filter((d) => !cap || d.best.price <= cap)
     .sort(SORTS[sort].fn);
+
+  const narrowed = [store !== 'any' && `on ${STORES[store as StoreId].name}`, genre !== 'any' && `in ${genre}`, cap > 0 && `at ${inr(cap)} or less`].filter(Boolean).join(' ');
 
   return (
     <>
@@ -77,7 +94,7 @@ function DealsBody({ data }: { data: CatalogData }) {
           <h2 id="list-h" aria-live="polite">
             {list.length} {list.length === 1 ? 'game' : 'games'}
           </h2>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="filters">
             <label className="visually-hidden" htmlFor="store">
               Store
             </label>
@@ -87,6 +104,28 @@ function DealsBody({ data }: { data: CatalogData }) {
                 .map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
+                </option>
+              ))}
+            </select>
+            <label className="visually-hidden" htmlFor="genre">
+              Genre
+            </label>
+            <select id="genre" className="select" value={genre} onChange={(e) => set('genre', e.target.value, 'any')}>
+              <option value="any">Every genre</option>
+              {genres.map(([g, n]) => (
+                <option key={g} value={g}>
+                  {g} ({n})
+                </option>
+              ))}
+            </select>
+            <label className="visually-hidden" htmlFor="max">
+              Price
+            </label>
+            <select id="max" className="select" value={cap} onChange={(e) => set('max', e.target.value, '0')}>
+              <option value={0}>Any price</option>
+              {PRICE_CAPS.map((p) => (
+                <option key={p} value={p}>
+                  Up to {inr(p)}
                 </option>
               ))}
             </select>
@@ -106,7 +145,7 @@ function DealsBody({ data }: { data: CatalogData }) {
         {list.length === 0 ? (
           <div className="empty">
             <h3>No games match</h3>
-            <p>Nothing in “{current.label}” {store === 'any' ? '' : `on ${STORES[store as StoreId].name} `}today.</p>
+            <p>Nothing in “{current.label}” {narrowed ? `${narrowed} ` : ''}today.</p>
             <button type="button" className="btn" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
               Clear filters
             </button>

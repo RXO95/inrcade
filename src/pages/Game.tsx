@@ -7,7 +7,7 @@ import { giveawayState, STORES, type CatalogData, type Game, type Offer, type St
 import { discountPct, fmtDate, fmtIST, fmtShort, inr, priceLabel, timeLeft, usd } from '../lib/format';
 import { actions, useSaved } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { Cover, FallingPrice, WishButton, rise, stagger } from '../components/bits';
+import { Cover, FallingPrice, GAME_PASS_URL, SteamScore, WishButton, rise, stagger } from '../components/bits';
 import { CatalogGate, useEntrance } from '../components/Gate';
 import { PriceChart, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
@@ -198,6 +198,12 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
         <div style={{ minWidth: 0 }}>
           <h1>{game.title}</h1>
           <p className="meta">{[game.developer, game.year, game.genres.join(', ')].filter(Boolean).join(' · ')}</p>
+          {(game.rating || game.gamePass) && (
+            <p className="facts">
+              <SteamScore rating={game.rating} />
+              {game.gamePass && <span className="pill pill-neutral">Included with PC Game Pass</span>}
+            </p>
+          )}
           {giveaway && (
             <p style={{ marginTop: 8 }}>
               <span className="pill pill-pos">{giveawayState(giveaway, now) === 'live' ? 'Free to keep now' : 'Free soon'}</span>{' '}
@@ -317,6 +323,19 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
                   </li>
                 );
               })}
+              {game.gamePass && (
+                <li className="offer gp">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="s-name">PC Game Pass</div>
+                    <div className="s-kind">Play it with a subscription instead of buying</div>
+                  </div>
+                  <span className="price">Included</span>
+                  <span className="o-pct" />
+                  <a className="btn btn-sm" href={GAME_PASS_URL} target="_blank" rel="noopener noreferrer" aria-label="See PC Game Pass on Xbox (opens in a new tab)">
+                    View <ExternalLink size={13} aria-hidden />
+                  </a>
+                </li>
+              )}
               {(['steam', 'epic', 'gog', 'microsoft'] as StoreId[])
                 .filter((id) => !game.offers.some((o) => o.store === id))
                 .map((id) => (

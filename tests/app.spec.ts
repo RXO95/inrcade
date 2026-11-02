@@ -56,12 +56,59 @@ test('GOG prices are converted and labelled', async ({ page }) => {
 
 test('deal filters change the list and stay in the URL', async ({ page }) => {
   await page.goto('/deals');
-  await page.getByRole('button', { name: /Under ₹500/ }).click();
-  await expect(page).toHaveURL(/show=under500/);
-  await expect.poll(async () => (await page.locator('.rows .row .price').allInnerTexts()).every((p) => Number(p.replace(/[₹,≈\s]/g, '')) < 500)).toBe(true);
+  await page.getByLabel('Price', { exact: true }).selectOption('500');
+  await expect(page).toHaveURL(/max=500/);
+  await expect.poll(async () => (await page.locator('.rows .row .price').allInnerTexts()).every((p) => Number(p.replace(/[₹,≈\s]/g, '')) <= 500)).toBe(true);
   await expect(page.getByRole('link', { name: 'Hollow Knight' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: /Under ₹500/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Price', { exact: true })).toHaveValue('500');
+
+  // Genres come from the games' Steam genres, with how many games have each.
+  await page.goto('/deals');
+  await page.getByLabel('Genre', { exact: true }).selectOption('Metroidvania');
+  await expect(page).toHaveURL(/genre=Metroidvania/);
+  await expect(page.locator('.rows .row')).toHaveCount(2);
+  await expect(page.getByRole('link', { name: 'Dead Cells' })).toBeVisible();
+  await page.getByLabel('Price', { exact: true }).selectOption('250');
+  await expect(page.locator('.rows .row')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Hollow Knight' })).toBeVisible();
+});
+
+test('PC Game Pass games are marked and can be listed alone', async ({ page }) => {
+  await page.goto('/deals');
+  const hades = page.locator('.rows .row').filter({ hasText: 'Hades' });
+  await expect(hades.locator('.tag-gp')).toHaveText('Game Pass');
+  await page.getByRole('button', { name: /PC Game Pass/ }).click();
+  await expect(page).toHaveURL(/show=gamepass/);
+  await expect(page.locator('.rows .row')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Hades' })).toBeVisible();
+
+  await page.goto('/game/hades');
+  await expect(page.getByText('Included with PC Game Pass')).toBeVisible();
+  const offer = page.locator('.offer.gp');
+  await expect(offer).toContainText('Play it with a subscription instead of buying');
+  await expect(offer.getByRole('link', { name: /See PC Game Pass on Xbox/ })).toHaveAttribute('href', 'https://www.xbox.com/en-IN/xbox-game-pass/pc');
+
+  await page.goto('/game/hollow-knight');
+  await expect(page.getByText('Included with PC Game Pass')).toHaveCount(0);
+  await expect(page.locator('.offer.gp')).toHaveCount(0);
+});
+
+test('Steam ratings show in Steam\'s words and sort the list', async ({ page }) => {
+  await page.goto('/game/hades');
+  await expect(page.getByText('Overwhelmingly Positive')).toBeVisible();
+  await expect(page.getByText('97% of 3,02,826 Steam reviews')).toBeVisible();
+  await page.goto('/game/dead-cells');
+  await expect(page.locator('.facts .pill-warn')).toHaveText('Mixed');
+  // Too few reviews for a verdict, so nothing is shown.
+  await page.goto('/game/elden-ring');
+  await expect(page.locator('.facts')).toHaveCount(0);
+
+  await page.goto('/deals');
+  await expect(page.locator('.rows .row').filter({ hasText: 'Hades' }).locator('.score')).toContainText('97%');
+  await page.getByLabel('Sort by', { exact: true }).selectOption('rating');
+  await expect(page.locator('.rows .row .t').first()).toHaveText('Hades');
+  await expect(page.locator('.rows .row .t').nth(1)).toHaveText('Hollow Knight');
 });
 
 test('signed out: saving asks to sign in', async ({ page }) => {

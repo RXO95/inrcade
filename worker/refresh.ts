@@ -1,12 +1,12 @@
 // The scheduled fetcher. The work is split across three cron schedules (wrangler.jsonc) so each run stays
 // small for the Workers free plan: 50 outgoing requests and about 10 ms of CPU per run.
-//   steam    every 30 min   Steam prices in batches
+//   steam    every 30 min   Steam prices in batches, and a few Steam ratings
 //   gog      every 30 min   a dozen GOG lookups (offset by 10 minutes)
-//   microsoft every 30 min  a few Microsoft Store lookups (offset by 25 minutes)
+//   microsoft every 30 min  a few Microsoft Store lookups (offset by 25 minutes), and the PC Game Pass list once a day
 //   discover every 2 hours  exchange rate, new games from Steam's featured lists, their details, Epic giveaways,
 //                           and Steam lookups for games first seen on Epic
 // Epic prices arrive separately from a GitHub Action (worker/ingest.ts).
-import { epicGiveaways, gogLookup, msLookup, normalizeTitle, steamDetails, steamFeatured, steamPrices, steamSearch, usdToInr } from './fetchers/sources';
+import { epicGiveaways, gamePassIds, gogLookup, msLookup, normalizeTitle, steamDetails, steamFeatured, steamPrices, steamRating, steamSearch, usdToInr } from './fetchers/sources';
 import { nowIso, today, type Env } from './http';
 
 const STEAM_BATCH = 50;
@@ -15,6 +15,8 @@ const GOG_PER_RUN = 12;
 const MS_PER_RUN = 8; // two requests each
 const STEAM_LINK_PER_RUN = 8;
 const DETAILS_PER_RUN = 20;
+const RATINGS_PER_RUN = 12; // each game's rating is refreshed weekly
+const GAME_PASS_MIN = 100; // a shorter list means the feed broke; keep yesterday's
 const DISCOVER_MAX_GAMES = 2000; // stop adding Steam specials past this many tracked games
 
 async function getMeta(env: Env, key: string) {
@@ -73,6 +75,8 @@ export interface RefreshReport {
   steamLinked: number;
   msChecked: number;
   msFound: number;
+  ratings: number;
+  gamePass: number | null;
   details: number;
   gogChecked: number;
   gogFound: number;
@@ -94,7 +98,7 @@ export function tasksFor(cron: string): Task[] {
 }
 
 export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<RefreshReport> {
-  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
+  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, ratings: 0, gamePass: null, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
   /** Runs one step when its task is due (`null`: every run), recording failures instead of stopping. */
   const attempt = async (task: Task | null, what: string, fn: () => Promise<void>) => {
     if (task && !tasks.includes(task)) return;
@@ -188,6 +192,27 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     }
   });
 
+  // 4b. Steam ratings, a few a run: never-fetched first, then any older than a week.
+  await attempt('steam', 'steam ratings', async () => {
+    const rows = (
+      await env.DB.prepare(
+        `SELECT slug, steam_app_id AS appId FROM games WHERE steam_app_id IS NOT NULL AND (rating_at IS NULL OR rating_at < datetime('now', '-7 days'))
+         ORDER BY rating_at IS NOT NULL, rating_at LIMIT ?`,
+      )
+        .bind(RATINGS_PER_RUN)
+        .all<{ slug: string; appId: number }>()
+    ).results;
+    const stmts = [];
+    for (const r of rows) {
+      const rating = await steamRating(r.appId);
+      stmts.push(
+        env.DB.prepare(`UPDATE games SET steam_up = ?, steam_down = ?, rating_at = datetime('now') WHERE slug = ?`).bind(rating?.up ?? null, rating?.down ?? null, r.slug),
+      );
+      report.ratings++;
+    }
+    if (stmts.length) await env.DB.batch(stmts);
+  });
+
   // 5. GOG: look up a few games a run, never-checked first, then the stalest.
   await attempt('gog', 'gog', async () => {
     const rate = report.usdInr;
@@ -258,8 +283,14 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     ).results;
     for (const r of rows) {
       report.msChecked++;
-      const m = await msLookup(r.title);
-      const stmts = [env.DB.prepare(`UPDATE games SET ms_id = ?, ms_checked_at = datetime('now') WHERE slug = ?`).bind(m?.id ?? '', r.slug)];
+      const { match: m, family } = await msLookup(r.title);
+      const stmts = [
+        env.DB.prepare(
+          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'),
+             game_pass = EXISTS (SELECT 1 FROM json_each(?2) f JOIN json_each(COALESCE((SELECT value FROM meta WHERE key = 'game_pass_ids'), '[]')) p ON p.value = f.value)
+           WHERE slug = ?3`,
+        ).bind(m?.id ?? '', JSON.stringify(family), r.slug),
+      ];
       if (m) {
         report.msFound++;
         stmts.push(
@@ -278,6 +309,21 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
       }
       await env.DB.batch(stmts);
     }
+  });
+
+  // 5d. PC Game Pass, once a day: the list of included games, then which of ours are on it.
+  await attempt('microsoft', 'game pass', async () => {
+    if ((await getMeta(env, 'game_pass_day')) === today()) return;
+    const ids = await gamePassIds();
+    if (ids.length < GAME_PASS_MIN) throw new Error(`only ${ids.length} games listed`);
+    await env.DB.batch([
+      setMeta(env, 'game_pass_ids', JSON.stringify(ids)),
+      setMeta(env, 'game_pass_day', today()),
+      env.DB.prepare(
+        `UPDATE games SET game_pass = EXISTS (SELECT 1 FROM json_each(COALESCE(games.ms_family, json_array(games.ms_id))) f JOIN json_each(?) p ON p.value = f.value)`,
+      ).bind(JSON.stringify(ids)),
+    ]);
+    report.gamePass = ids.length;
   });
 
   // 6. Epic giveaways.
