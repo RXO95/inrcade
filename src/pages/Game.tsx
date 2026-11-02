@@ -367,7 +367,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
             ) : history.points ? (
               <p className="muted">No {homeName} prices recorded for this game yet.</p>
             ) : (
-              <div className="skeleton" style={{ height: 250, background: 'var(--raised)' }} aria-label="Loading price history" />
+              <div className="sk" style={{ height: 250, borderRadius: 12 }} role="img" aria-label="Loading price history" />
             )}
             <div className="chart-legend" style={{ marginTop: 10 }}>
               <span>

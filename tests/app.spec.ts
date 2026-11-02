@@ -123,15 +123,17 @@ test('post a review, then edit it', async ({ page }, info) => {
   await expect(page.getByText('Confirm that you played it')).toBeVisible();
   await page.getByLabel(/my own honest opinion/).check();
   await page.getByRole('button', { name: 'Post review' }).click();
-  await expect(page.locator('.review p').filter({ hasText: 'Worth every rupee at the sale price.' })).toBeVisible();
+  // Other browsers run this test at the same time on the same game, so look only at this player's review.
+  const mine = page.locator('.review').filter({ hasText: name });
+  await expect(mine.locator('p').filter({ hasText: 'Worth every rupee at the sale price.' })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Edit your review' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Your review' }).fill('Even better on a second run. Still worth every rupee.');
   await page.getByLabel(/my own honest opinion/).check();
   await page.getByRole('button', { name: 'Update review' }).click();
-  await expect(page.locator('.review p').filter({ hasText: 'Even better on a second run.' })).toBeVisible();
-  await expect(page.locator('.review p').filter({ hasText: 'Tight combat' })).toHaveCount(0);
+  await expect(mine.locator('p').filter({ hasText: 'Even better on a second run.' })).toBeVisible();
+  await expect(mine.locator('p').filter({ hasText: 'Tight combat' })).toHaveCount(0);
 });
 
 test('comment and reply', async ({ page }, info) => {
@@ -460,4 +462,30 @@ test('search engines get a sitemap of every priced game', async ({ request }) =>
   const xml = await map.text();
   expect(xml).toContain('<loc>http://localhost:8788/game/hades</loc>');
   expect(xml).toContain('<loc>http://localhost:8788/privacy</loc>');
+});
+
+test('short lists keep covers clear of titles', async ({ page }) => {
+  await page.goto('/');
+  const rows = page.locator('.row-mini');
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) {
+    const cover = (await row.locator('.cover').boundingBox())!;
+    const title = (await row.locator('.t').boundingBox())!;
+    expect(cover.x + cover.width).toBeLessThanOrEqual(title.x);
+  }
+});
+
+test('loading shows placeholder cards, then fades the covers in', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/catalog', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByLabel('Loading prices')).toBeVisible();
+  await expect(page.locator('.sk-row')).toHaveCount(6);
+  release();
+  await expect(page.getByLabel('Loading prices')).toHaveCount(0);
+  await expect(page.locator('.row .cover img[data-loaded="true"]').first()).toBeVisible();
 });

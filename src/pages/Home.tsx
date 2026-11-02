@@ -22,7 +22,7 @@ function MiniList({ title, deals, empty, wide = false }: { title: string; deals:
       ) : (
         <ul className="rows">
           {deals.slice(0, wide ? 6 : 4).map((d) => (
-            <li key={d.game.slug} className="row" style={{ gridTemplateColumns: '84px minmax(0,1fr) auto', minHeight: 64 }}>
+            <li key={d.game.slug} className="row row-mini">
               <Cover src={d.game.image} />
               <div style={{ minWidth: 0 }}>
                 <Link to={`/game/${d.game.slug}`} className="row-link t">

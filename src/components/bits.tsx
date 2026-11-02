@@ -7,23 +7,43 @@ import { inr } from '../lib/format';
 import { toast } from './Toasts';
 import type { Game } from '../lib/catalog';
 
-export function Cover({ src, className = 'cover', eager = false }: { src: string | null; className?: string; eager?: boolean }) {
-  const [failed, setFailed] = useState(false);
+/**
+ * A store image that shimmers until it arrives, then fades in, instead of popping in.
+ * Keyed by `src` so a new picture starts its own load.
+ */
+export function FadeImg({ src, eager = false, width = 460, height = 215 }: { src: string; eager?: boolean; width?: number; height?: number }) {
+  return <FadeImgInner key={src} src={src} eager={eager} width={width} height={height} />;
+}
+
+function FadeImgInner({ src, eager, width, height }: { src: string; eager: boolean; width: number; height: number }) {
+  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const ref = useRef<HTMLImageElement>(null);
+  // Already in the browser cache: the load event may have fired before React listened.
+  useEffect(() => {
+    if (ref.current?.complete && ref.current.naturalWidth > 0) setState('loaded');
+  }, []);
+  if (state === 'failed') return null;
   return (
-    <div className={className}>
-      {src && !failed && (
-        <img
-          src={src}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          width={460}
-          height={215}
-          onError={() => setFailed(true)}
-        />
-      )}
-    </div>
+    <>
+      {state === 'loading' && <span className="shimmer" aria-hidden />}
+      <img
+        ref={ref}
+        src={src}
+        alt=""
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        width={width}
+        height={height}
+        data-loaded={state === 'loaded'}
+        onLoad={() => setState('loaded')}
+        onError={() => setState('failed')}
+      />
+    </>
   );
+}
+
+export function Cover({ src, className = 'cover', eager = false }: { src: string | null; className?: string; eager?: boolean }) {
+  return <div className={className}>{src && <FadeImg src={src} eager={eager} />}</div>;
 }
 
 export function WishButton({ game, withLabel = false }: { game: Game; withLabel?: boolean }) {

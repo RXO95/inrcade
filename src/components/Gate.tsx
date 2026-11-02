@@ -14,10 +14,25 @@ export function CatalogGate({ title, children }: { title: string; children: (dat
         </div>
       </div>
       {cat.status === 'loading' ? (
-        <div className="grid6" aria-busy="true" aria-label="Loading">
-          <div className="skeleton span4" style={{ height: 320 }} />
-          <div className="skeleton span2" style={{ height: 320 }} />
-          <div className="skeleton span6" style={{ height: 420 }} />
+        <div className="grid6" aria-busy="true" aria-label="Loading prices">
+          <section className="card span4" aria-hidden>
+            <span className="sk sk-title" />
+            <div className="sk-tiles" style={{ marginTop: 18 }}>
+              <span className="sk sk-tile" />
+              <span className="sk sk-tile" />
+              <span className="sk sk-tile" />
+            </div>
+          </section>
+          <section className="card span2" aria-hidden>
+            <span className="sk sk-title" style={{ width: '60%' }} />
+            <span className="sk sk-line" style={{ marginTop: 22, width: '90%' }} />
+            <span className="sk sk-line" style={{ marginTop: 12, width: '70%' }} />
+            <span className="sk sk-line" style={{ marginTop: 12, width: '80%' }} />
+          </section>
+          <section className="card span6" aria-hidden>
+            <span className="sk sk-title" style={{ width: '25%' }} />
+            <SkeletonRows count={6} />
+          </section>
         </div>
       ) : (
         <section className="card">
@@ -31,5 +46,23 @@ export function CatalogGate({ title, children }: { title: string; children: (dat
         </section>
       )}
     </>
+  );
+}
+
+/** Grey rows shaped like a list of games, while it loads. */
+export function SkeletonRows({ count }: { count: number }) {
+  return (
+    <div className="sk-rows" style={{ marginTop: 14 }} aria-hidden>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="sk-row">
+          <span className="sk sk-cover" />
+          <div>
+            <span className="sk sk-line" style={{ width: `${70 - (i % 3) * 12}%` }} />
+            <span className="sk sk-line" style={{ width: '30%', marginTop: 8, height: 10 }} />
+          </div>
+          <span className="sk sk-line" style={{ height: 16 }} />
+        </div>
+      ))}
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { STORES, type GiveawayWithState } from '../lib/catalog';
 import { fmtIST, inr, timeLeft } from '../lib/format';
-import { RollingText } from './bits';
+import { FadeImg, RollingText } from './bits';
 
 /** Our game page when we track the game, otherwise the store's own page. */
 export function GiveawayLink({ g, children, className, label }: { g: GiveawayWithState; children: React.ReactNode; className?: string; label?: string }) {
@@ -31,7 +31,7 @@ export function FreeTile({ g, now }: { g: GiveawayWithState; now: number }) {
           animate={{ x: ['-1.5%', '1.5%'] }}
           transition={{ x: { duration: 14, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }, scale: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } }}
         >
-          {g.image && <img src={g.image} alt="" width={460} height={215} />}
+          {g.image && <FadeImg src={g.image} eager />}
         </motion.div>
       </GiveawayLink>
       <div className="free-meta">

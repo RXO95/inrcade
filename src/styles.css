@@ -158,8 +158,27 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .dialog[open] { animation: dialog-in 0.25s var(--ease-out); }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 .dialog-body { padding: 26px; display: flex; flex-direction: column; gap: 10px; }
-.skeleton { background: var(--surface); border-radius: var(--radius-card); animation: pulse 1.4s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: 0.55; } }
+/* Loading placeholders: a soft light sweeps across grey blocks shaped like what is coming. */
+.shimmer, .sk { position: relative; overflow: hidden; background: var(--raised); }
+.shimmer { position: absolute; inset: 0; }
+.shimmer::after, .sk::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.07) 50%, transparent 80%);
+  animation: sweep 1.4s ease-in-out infinite;
+}
+@keyframes sweep { to { transform: translateX(100%); } }
+.sk { display: block; border-radius: 6px; }
+.sk-line { height: 12px; }
+.sk-title { height: 18px; width: 40%; }
+.sk-rows { display: grid; }
+.sk-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 72px; gap: 16px; align-items: center; padding: 12px; }
+.sk-row + .sk-row { border-top: 1px solid var(--rule); }
+.sk-row .sk-cover { height: 56px; border-radius: 10px; }
+.sk-post { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 18px 0; border-top: 1px solid var(--rule); }
+.sk-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.sk-tile { aspect-ratio: 460 / 215; border-radius: 16px; }
+img[data-loaded="false"] { opacity: 0; }
+img[data-loaded="true"] { opacity: 1; transition: opacity 0.35s var(--ease-out); }
 
 /* ---------- search ---------- */
 .search { position: relative; width: min(520px, 100%); }
@@ -309,6 +328,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .row .pct { text-align: right; }
 .row-link::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
 .row .heart { position: relative; z-index: 1; }
+.row.row-mini { grid-template-columns: 84px minmax(0, 1fr) auto; min-height: 64px; }
+.row.row-mini .cover { width: 84px; height: 40px; }
 
 /* count cards that filter */
 .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
@@ -485,6 +506,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .row .pct { display: none; }
   .row .cover { width: 84px; height: 40px; }
   .free-now { grid-template-columns: 1fr; }
+  .sk-row { grid-template-columns: 84px minmax(0, 1fr) 56px; gap: 12px; }
+  .sk-row .sk-cover { height: 40px; }
+  .sk-tiles { grid-template-columns: 1fr; }
+  .sk-tiles .sk-tile:nth-child(n + 2) { display: none; }
   .wish-row { grid-template-columns: 84px minmax(0, 1fr) 36px; row-gap: 10px; }
   .wish-row .cover { width: 84px; height: 40px; }
   .wish-row .w-target, .wish-row .w-status { grid-column: 1 / -1; }

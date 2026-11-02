@@ -64,7 +64,21 @@ function Avatar({ user }: { user: User }) {
 }
 
 function Loading({ error }: { error: string | null }) {
-  return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>;
+  if (error) return <p className="error">{error}</p>;
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      {[0, 1].map((i) => (
+        <div key={i} className="sk-post" aria-hidden>
+          <span className="sk" style={{ width: 30, height: 30, borderRadius: 99 }} />
+          <div>
+            <span className="sk sk-line" style={{ width: '30%' }} />
+            <span className="sk sk-line" style={{ width: '85%', marginTop: 12 }} />
+            <span className="sk sk-line" style={{ width: '60%', marginTop: 8 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 // ---------- reviews ----------
