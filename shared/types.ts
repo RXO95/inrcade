@@ -73,6 +73,7 @@ export interface Me {
   wishlist: Record<string, WishItem>;
   freeAlerts: boolean;
   readAlerts: string[];
+  moderator: boolean; // can review reported posts at /moderation
 }
 
 export interface Review {
@@ -91,6 +92,21 @@ export interface Comment {
   text: string;
   at: string;
   replies: Comment[];
+}
+
+/** A review or comment with open reports, as the moderation page sees it. */
+export interface ReportedPost {
+  kind: 'review' | 'comment';
+  id: number;
+  game: { slug: string; title: string };
+  author: string;
+  text: string;
+  recommended: boolean | null; // reviews only
+  at: string;
+  reports: number;
+  reasons: { fake: number; spam: number; abuse: number; other: number };
+  lastReport: string;
+  hidden: boolean; // reported enough to be hidden from everyone else
 }
 
 export interface SteamHit {

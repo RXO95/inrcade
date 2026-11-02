@@ -3,6 +3,7 @@ import { REPORTS_TO_HIDE } from '../shared/policy';
 import { currentUser, recordConsent, requireUser } from './auth';
 import { normalizeTitle, steamDetails, steamSearch } from './fetchers/sources';
 import { assertSameOrigin, HttpError, json, readJson, type Env } from './http';
+import { isModerator } from './moderation';
 import { linkSteam, priceStatements, slugify, titlesWithoutSteam } from './refresh';
 
 // ---------- catalogue (public) ----------
@@ -117,7 +118,7 @@ export async function history(env: Env, slug: string) {
 export async function me(req: Request, env: Env) {
   const session = await currentUser(req, env);
   const user = session ? { id: session.id, name: session.name, avatar: session.avatar } : null;
-  const body: Me = { user, termsVersion: session?.termsVersion ?? null, wishlist: {}, freeAlerts: false, readAlerts: [] };
+  const body: Me = { user, termsVersion: session?.termsVersion ?? null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: isModerator(env, session?.sub) };
   if (!user) return json(body);
   const [wish, prefs, reads] = await env.DB.batch([
     env.DB.prepare('SELECT game_slug, target, alerts, added_at FROM wishlist WHERE user_id = ?').bind(user.id),
@@ -194,7 +195,7 @@ export async function listReviews(env: Env, slug: string) {
   const rows = await env.DB.prepare(
     `SELECT r.id, r.user_id, u.name, u.avatar, r.recommended, r.hours, r.text, r.created_at
      FROM reviews r JOIN users u ON u.id = r.user_id
-     WHERE r.game_slug = ? AND (SELECT COUNT(*) FROM reports p WHERE p.kind = 'review' AND p.target_id = r.id) < ?
+     WHERE r.game_slug = ? AND (r.approved = 1 OR (SELECT COUNT(*) FROM reports p WHERE p.kind = 'review' AND p.target_id = r.id) < ?)
      ORDER BY r.created_at DESC LIMIT 200`,
   )
     .bind(slug, REPORTS_TO_HIDE)
@@ -226,7 +227,7 @@ export async function postReview(req: Request, env: Env, slug: string) {
   // One review per person per game: posting again replaces it.
   await env.DB.prepare(
     `INSERT INTO reviews (game_slug, user_id, recommended, hours, text) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (game_slug, user_id) DO UPDATE SET recommended = excluded.recommended, hours = excluded.hours, text = excluded.text, created_at = datetime('now')`,
+     ON CONFLICT (game_slug, user_id) DO UPDATE SET recommended = excluded.recommended, hours = excluded.hours, text = excluded.text, created_at = datetime('now'), approved = 0`,
   )
     .bind(slug, user.id, b.recommended ? 1 : 0, hours, text)
     .run();
@@ -237,7 +238,7 @@ export async function listComments(env: Env, slug: string) {
   const rows = await env.DB.prepare(
     `SELECT c.id, c.parent_id, c.user_id, u.name, u.avatar, c.text, c.created_at
      FROM comments c JOIN users u ON u.id = c.user_id
-     WHERE c.game_slug = ? AND (SELECT COUNT(*) FROM reports p WHERE p.kind = 'comment' AND p.target_id = c.id) < ?
+     WHERE c.game_slug = ? AND (c.approved = 1 OR (SELECT COUNT(*) FROM reports p WHERE p.kind = 'comment' AND p.target_id = c.id) < ?)
      ORDER BY c.created_at LIMIT 1000`,
   )
     .bind(slug, REPORTS_TO_HIDE)
@@ -416,7 +417,7 @@ export async function exportMine(req: Request, env: Env) {
   const user = await currentUser(req, env);
   if (!user) throw new HttpError(401, 'Sign in to do that.');
   const [profile, wishlist, reviews, comments, reports, reads, added] = await env.DB.batch([
-    env.DB.prepare('SELECT name, avatar, free_alerts, terms_version, consented_at, created_at FROM users WHERE id = ?').bind(user.id),
+    env.DB.prepare('SELECT name, avatar, google_sub AS googleAccountId, free_alerts, terms_version, consented_at, created_at FROM users WHERE id = ?').bind(user.id),
     env.DB.prepare('SELECT game_slug, target, alerts, added_at FROM wishlist WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT game_slug, recommended, hours, text, created_at FROM reviews WHERE user_id = ?').bind(user.id),
     env.DB.prepare(`SELECT game_slug, parent_id, text, created_at FROM comments WHERE user_id = ? AND text != ''`).bind(user.id),

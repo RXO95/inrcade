@@ -13,6 +13,7 @@ import NotFound from './pages/NotFound';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Cookies from './pages/Cookies';
+import Moderation from './pages/Moderation';
 
 const TITLES: Record<string, string> = {
   '/': 'GamingINR · PC game prices in rupees',
@@ -23,6 +24,7 @@ const TITLES: Record<string, string> = {
   '/privacy': 'Privacy Policy · GamingINR',
   '/terms': 'Terms of Service · GamingINR',
   '/cookies': 'Cookie Policy · GamingINR',
+  '/moderation': 'Moderation · GamingINR',
 };
 
 export default function App() {
@@ -62,6 +64,7 @@ export default function App() {
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/cookies" element={<Cookies />} />
+            <Route path="/moderation" element={<Moderation />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </motion.div>

@@ -2,7 +2,8 @@ import * as api from './api';
 import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
-import { gamePage } from './meta';
+import { gamePage, robots, sitemap } from './meta';
+import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 
 type Handler = (req: Request, env: Env, params: string[]) => Promise<Response>;
@@ -24,6 +25,8 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/me\/export$/, (r, env) => api.exportMine(r, env)],
   ['POST', /^\/api\/consent$/, (r, env) => api.consent(r, env)],
   ['POST', /^\/api\/reports$/, (r, env) => api.report(r, env)],
+  ['GET', /^\/api\/mod\/reports$/, (r, env) => reportQueue(r, env)],
+  ['POST', /^\/api\/mod\/(review|comment)\/(\d+)$/, (r, env, [kind, id]) => moderate(r, env, kind, Number(id))],
   ['PUT', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.putWish(r, env, slug)],
   ['DELETE', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.deleteWish(r, env, slug)],
   ['PUT', /^\/api\/prefs$/, (r, env) => api.putPrefs(r, env)],
@@ -67,6 +70,8 @@ export default {
     const { pathname } = new URL(req.url);
     const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
     if (game && req.method === 'GET') return gamePage(req, env, game[1]);
+    if (pathname === '/sitemap.xml') return sitemap(env);
+    if (pathname === '/robots.txt') return robots(env);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       return await handleApi(req, env);

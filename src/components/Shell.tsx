@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Download, Gift, Heart, House, LogOut, Search, Tag, Trash2 } from 'lucide-react';
+import { Bell, Download, Flag, Gift, Heart, House, LogOut, Search, Tag, Trash2 } from 'lucide-react';
 import type { SteamHit } from '../../shared/types';
 import { api } from '../lib/api';
 import { loadCatalog, splitGiveaways, STORES, useCatalog, type Deal } from '../lib/catalog';
@@ -270,6 +270,7 @@ function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose: () => 
 function Account() {
   const user = useSaved((s) => s.user);
   const status = useSaved((s) => s.status);
+  const moderator = useSaved((s) => s.moderator);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   if (status === 'loading') return <span className="account-slot" aria-hidden />;
@@ -290,6 +291,11 @@ function Account() {
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="menu-name">Signed in as {user.name}</p>
+            {moderator && (
+              <Link role="menuitem" to="/moderation" onClick={() => setOpen(false)}>
+                <Flag size={15} aria-hidden /> Moderation
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"

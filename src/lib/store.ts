@@ -14,7 +14,7 @@ export interface Saved extends Me {
   signInReason: string | null;
 }
 
-let state: Saved = { status: 'loading', user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], signInReason: null };
+let state: Saved = { status: 'loading', user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false, signInReason: null };
 let started = false;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Saved>) => {
@@ -127,11 +127,11 @@ export const actions = {
   },
   async deleteAccount() {
     await api('/api/me', { method: 'DELETE' });
-    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [] });
+    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false });
   },
   async signOut() {
     await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {});
-    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [] });
+    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false });
     toast('Signed out');
   },
 };

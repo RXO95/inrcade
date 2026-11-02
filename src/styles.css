@@ -373,6 +373,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .link-btn:hover { color: var(--text); }
 .link-btn.danger { color: var(--pill-negative-ink); }
 .comment-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.mod-post:first-child { border-top: 0; padding-top: 0; }
+.mod-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; flex-wrap: wrap; }
+.mod-actions { display: flex; gap: 8px; }
 .confirm { display: inline-flex; gap: 12px; align-items: baseline; margin-top: 8px; flex-wrap: wrap; }
 .btn-danger { background: var(--negative); border-color: var(--negative); color: #fff; }
 .btn-danger:hover { background: #c93a3f; border-color: #c93a3f; }

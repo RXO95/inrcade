@@ -44,3 +44,25 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
     return shell;
   }
 }
+
+const PAGES = ['/', '/deals', '/free', '/privacy', '/terms', '/cookies'];
+
+/** Every page search engines should know about, including each priced game. */
+export async function sitemap(env: Env): Promise<Response> {
+  const games = await env.DB.prepare(
+    `SELECT g.slug, MAX(o.updated_at) AS updated FROM games g JOIN offers o ON o.game_slug = g.slug GROUP BY g.slug ORDER BY g.slug`,
+  ).all<{ slug: string; updated: string }>();
+  const url = (path: string) => esc(new URL(path, env.APP_URL).toString());
+  const entries = [
+    ...PAGES.map((p) => `<url><loc>${url(p)}</loc></url>`),
+    ...games.results.map((g) => `<url><loc>${url(`/game/${g.slug}`)}</loc><lastmod>${g.updated.slice(0, 10)}</lastmod></url>`),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
+  return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+}
+
+/** Points crawlers at the sitemap, on whichever address the site is served from. */
+export function robots(env: Env): Response {
+  const body = `User-agent: *\nDisallow: /api/\nDisallow: /moderation\n\nSitemap: ${new URL('/sitemap.xml', env.APP_URL)}\n`;
+  return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+}

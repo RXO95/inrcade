@@ -28,6 +28,7 @@ The catalogue grows two ways: the fetcher adds games from Steam's India specials
 - Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free
 - Review games (one review each, editable) and discuss them in threaded comments
 - Delete their own reviews and comments, or their whole account (menu under their picture)
+- Report a review or comment as fake, spam or abusive; three reports hide it until a moderator keeps or removes it at `/moderation`
 - Share a game: links show the game, its rupee price and cover in WhatsApp and other apps
 - Install the site as an app on Android or iOS (Add to Home Screen)
 
@@ -71,10 +72,18 @@ npm test                # Playwright, desktop and phone, on a throwaway database
    - The *Epic prices* workflow runs every 3 hours. Run it once by hand from the Actions tab.
 
    Locally: `GAMINGINR_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
+8. **Moderators:**
+   - Sign in on the live site.
+   - From the menu under your picture, choose **Download my data**, and copy `googleAccountId` from the file.
+   - Run `npx wrangler secret put MODERATORS` and paste it. To add several moderators, separate their IDs with commas.
+
+   **Moderation** then appears in your account menu. Everyone else gets a 404 there. Locally, "Dev player" is a moderator (`.dev.vars`).
+
+Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
 
 Free-plan limits that matter: 100,000 Worker requests a day (static files are free; API calls and game-page visits count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
 
-**Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `src/lib/site.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
+**Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `shared/policy.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
 
 ## Where things are
 
@@ -83,7 +92,8 @@ Free-plan limits that matter: 100,000 Worker requests a day (static files are fr
 | `worker/index.ts` | Routes, and the cron entry point |
 | `worker/api.ts` | Catalogue, history, wishlist, prefs, alerts, reviews, comments |
 | `worker/auth.ts` | Google sign-in (OAuth with PKCE) and cookie sessions |
-| `worker/meta.ts` | Per-game share previews (title, price, image) |
+| `worker/meta.ts` | Per-game share previews (title, price, image), sitemap.xml and robots.txt |
+| `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
 | `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
 | `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
 | `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |

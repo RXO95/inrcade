@@ -10,6 +10,8 @@ export interface Env {
   DEV_REFRESH?: string;
   /** Shared with the GitHub Action that posts Epic prices (wrangler secret put INGEST_SECRET). */
   INGEST_SECRET?: string;
+  /** Comma-separated Google account IDs who can review reported posts (wrangler secret put MODERATORS). */
+  MODERATORS?: string;
 }
 
 export class HttpError extends Error {

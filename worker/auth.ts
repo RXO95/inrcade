@@ -7,13 +7,13 @@ const SESSION_COOKIE = 'sid';
 const SESSION_DAYS = 30;
 const OAUTH_COOKIE = 'oauth';
 
-export type SessionUser = User & { termsVersion: number | null };
+export type SessionUser = User & { termsVersion: number | null; sub: string | null };
 
 export async function currentUser(req: Request, env: Env): Promise<SessionUser | null> {
   const token = getCookie(req, SESSION_COOKIE);
   if (!token) return null;
   const row = await env.DB.prepare(
-    `SELECT u.id, u.name, u.avatar, u.terms_version AS termsVersion FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.name, u.avatar, u.terms_version AS termsVersion, u.google_sub AS sub FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`,
   )
     .bind(await sha256(token))

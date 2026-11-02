@@ -13,7 +13,7 @@ run(`npx wrangler d1 execute DB --local --persist-to ${STATE} --file tests/fixtu
 
 const server = spawn(
   'npx',
-  ['wrangler', 'dev', '--port', '8788', '--persist-to', STATE, '--var', 'DEV_LOGIN:1', '--var', 'DEV_REFRESH:0', '--var', 'INGEST_SECRET:test-ingest-secret', '--var', 'APP_URL:http://localhost:8788'],
+  ['wrangler', 'dev', '--port', '8788', '--persist-to', STATE, '--var', 'DEV_LOGIN:1', '--var', 'DEV_REFRESH:0', '--var', 'INGEST_SECRET:test-ingest-secret', '--var', 'APP_URL:http://localhost:8788', '--var', 'MODERATORS:dev:mod'],
   { stdio: 'inherit' },
 );
 const stop = () => server.kill('SIGTERM');

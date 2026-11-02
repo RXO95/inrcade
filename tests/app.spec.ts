@@ -394,3 +394,70 @@ test('the API refuses an unconfirmed review', async ({ baseURL }, info) => {
   expect(res.status()).toBe(400);
   expect((await res.json()).error).toContain('honest opinion');
 });
+
+test('moderators keep or remove reported posts', async ({ page, baseURL }, info) => {
+  const as = async (name: string) => {
+    const ctx = await playwrightRequest.newContext({ baseURL });
+    await ctx.get(`/api/auth/dev?name=${encodeURIComponent(name)}&next=/`);
+    return ctx;
+  };
+  const tag = `(${info.project.name} moderation)`;
+  const author = await as(`Spammer ${info.project.name}`);
+  const review = (await (await author.post('/api/games/terraria/reviews', { data: { recommended: true, hours: 2, text: `Honest review that got reported ${tag}`, honest: true } })).json())
+    .find((r: { text: string }) => r.text.includes(tag)).id;
+  const comment = (await (await author.post('/api/games/terraria/comments', { data: { text: `Buy cheap keys at my site ${tag}` } })).json())
+    .find((c: { text: string }) => c.text.includes(tag)).id;
+  for (const n of ['A', 'B', 'C']) {
+    const ctx = await as(`Mod reporter ${n} ${info.project.name}`);
+    expect((await ctx.post('/api/reports', { data: { kind: 'review', id: review, reason: 'fake' } })).ok()).toBe(true);
+    expect((await ctx.post('/api/reports', { data: { kind: 'comment', id: comment, reason: 'spam' } })).ok()).toBe(true);
+  }
+
+  // Nobody else can see the queue, or that it exists.
+  expect((await author.get('/api/mod/reports')).status()).toBe(404);
+  expect((await author.post(`/api/mod/review/${review}`, { data: { action: 'remove' } })).status()).toBe(404);
+
+  await signIn(page, 'Mod');
+  await page.getByRole('button', { name: 'Account: Mod' }).click();
+  await page.getByRole('menuitem', { name: 'Moderation' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Moderation' })).toBeVisible();
+  const reviewItem = page.getByRole('listitem').filter({ hasText: `Honest review that got reported ${tag}` });
+  const commentItem = page.getByRole('listitem').filter({ hasText: `Buy cheap keys at my site ${tag}` });
+  await expect(reviewItem.getByText('Hidden')).toBeVisible();
+  await expect(reviewItem.getByText('3 reports: 3 fake.', { exact: false })).toBeVisible();
+  await expect(commentItem.getByText('3 reports: 3 spam.', { exact: false })).toBeVisible();
+
+  await reviewItem.getByRole('button', { name: 'Keep' }).click();
+  await expect(reviewItem).toHaveCount(0);
+  await commentItem.getByRole('button', { name: 'Remove' }).click();
+  await expect(commentItem).toHaveCount(0);
+
+  // The kept review shows again and new reports no longer hide it; the removed comment is gone.
+  const reviews = async () => (await (await author.get('/api/games/terraria/reviews')).json()) as { id: number }[];
+  expect((await reviews()).some((r) => r.id === review)).toBe(true);
+  for (const n of ['D', 'E', 'F']) {
+    const ctx = await as(`Mod reporter ${n} ${info.project.name}`);
+    await ctx.post('/api/reports', { data: { kind: 'review', id: review, reason: 'fake' } });
+  }
+  expect((await reviews()).some((r) => r.id === review)).toBe(true);
+  const comments = (await (await author.get('/api/games/terraria/comments')).json()) as { id: number }[];
+  expect(comments.some((c) => c.id === comment)).toBe(false);
+});
+
+test('the moderation page is a 404 for everyone else', async ({ page }, info) => {
+  await signIn(page, player(info), '/moderation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText("We couldn't find that page");
+  await expect(page.getByRole('button', { name: `Account: ${player(info)}` })).toBeVisible();
+  await page.getByRole('button', { name: `Account: ${player(info)}` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Moderation' })).toHaveCount(0);
+});
+
+test('search engines get a sitemap of every priced game', async ({ request }) => {
+  const robots = await request.get('/robots.txt');
+  expect(await robots.text()).toContain('Sitemap: http://localhost:8788/sitemap.xml');
+  const map = await request.get('/sitemap.xml');
+  expect(map.headers()['content-type']).toContain('application/xml');
+  const xml = await map.text();
+  expect(xml).toContain('<loc>http://localhost:8788/game/hades</loc>');
+  expect(xml).toContain('<loc>http://localhost:8788/privacy</loc>');
+});
