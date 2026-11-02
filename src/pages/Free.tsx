@@ -5,10 +5,11 @@ import { fmtIST, fmtShort, inr, timeLeft } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, RollingText, rise, stagger } from '../components/bits';
 import { GiveawayLink } from '../components/FreeTile';
-import { CatalogGate } from '../components/Gate';
+import { CatalogGate, useEntrance } from '../components/Gate';
 
 function FreeBody({ data }: { data: CatalogData }) {
   const now = useNow(1000);
+  const entrance = useEntrance();
   const { live, upcoming, ended } = splitGiveaways(data.giveaways, now);
   const worth = live.reduce((n, g) => n + (g.worth ?? 0), 0);
 
@@ -33,7 +34,7 @@ function FreeBody({ data }: { data: CatalogData }) {
         <FreeAlertSwitch />
       </div>
 
-      <motion.div className="grid6" variants={stagger} initial="hidden" animate="show">
+      <motion.div className="grid6" variants={stagger} initial={entrance} animate="show">
         <motion.section className="card span6" variants={rise} aria-labelledby="live-h">
           <div className="card-head">
             <h2 id="live-h">Free to keep now</h2>

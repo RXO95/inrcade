@@ -8,7 +8,7 @@ import { discountPct, fmtDate, fmtIST, fmtShort, inr, priceLabel, timeLeft, usd 
 import { actions, useSaved } from '../lib/store';
 import { useNow } from '../lib/useNow';
 import { Cover, FallingPrice, WishButton, rise, stagger } from '../components/bits';
-import { CatalogGate } from '../components/Gate';
+import { CatalogGate, useEntrance } from '../components/Gate';
 import { PriceChart, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
 import { toast } from '../components/Toasts';
@@ -162,6 +162,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
   const comments = useComments(slug);
   const history = useHistory(slug);
   const now = useNow(30_000);
+  const entrance = useEntrance();
 
   useEffect(() => {
     if (deal) document.title = `${deal.game.title} price in India · GamingINR`;
@@ -245,7 +246,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
       </LayoutGroup>
 
       {tab === 'prices' && (
-        <motion.div id="panel-prices" role="tabpanel" aria-labelledby="tab-prices" className="grid6" variants={stagger} initial="hidden" animate="show">
+        <motion.div id="panel-prices" role="tabpanel" aria-labelledby="tab-prices" className="grid6" variants={stagger} initial={entrance} animate="show">
           <motion.div className="card span2 kpi" variants={rise}>
             <div className="l">Best price today</div>
             <div className="v">

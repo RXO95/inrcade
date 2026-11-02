@@ -7,7 +7,7 @@ import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, rise, stagger } from '../components/bits';
 import { DealRow } from '../components/DealRow';
 import { FreeTile } from '../components/FreeTile';
-import { CatalogGate } from '../components/Gate';
+import { CatalogGate, useEntrance } from '../components/Gate';
 import { SignInButton } from '../components/Shell';
 
 function MiniList({ title, deals, empty, wide = false }: { title: string; deals: Deal[]; empty: string; wide?: boolean }) {
@@ -100,6 +100,7 @@ function WishSummary({ data }: { data: CatalogData }) {
 
 function HomeBody({ data }: { data: CatalogData }) {
   const now = useNow(1000);
+  const entrance = useEntrance();
   const { live, upcoming } = splitGiveaways(data.giveaways, now);
   const drops = data.deals.filter((d) => d.pct > 0).sort((a, b) => b.pct - a.pct || a.best.price - b.best.price);
   const lows = data.deals.filter((d) => d.atLow).sort((a, b) => b.pct - a.pct);
@@ -120,7 +121,7 @@ function HomeBody({ data }: { data: CatalogData }) {
         </Link>
       </div>
 
-      <motion.div className="grid6" variants={stagger} initial="hidden" animate="show">
+      <motion.div className="grid6" variants={stagger} initial={entrance} animate="show">
         <motion.section className="card span4" variants={rise} aria-labelledby="free-h">
           <div className="card-head">
             <h2 id="free-h">Free to keep right now</h2>
@@ -153,7 +154,7 @@ function HomeBody({ data }: { data: CatalogData }) {
               <p>Prices refresh every 30 minutes. Set a target price on your wishlist and we’ll flag the drop for you.</p>
             </div>
           ) : (
-            <motion.ul className="rows" variants={stagger} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-40px' }}>
+            <motion.ul className="rows" variants={stagger} {...(entrance ? { initial: entrance, whileInView: 'show', viewport: { once: true, margin: '-40px' } } : {})}>
               {drops.slice(0, 6).map((d) => (
                 <DealRow key={d.game.slug} deal={d} variants={rise} />
               ))}
