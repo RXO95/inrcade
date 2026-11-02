@@ -341,10 +341,10 @@ export default function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <a href="#main" className="skip">Skip to content</a>
       <aside className="sidebar" aria-label="Main">
-        <Link to="/" className="wordmark" aria-label="GamingINR home">
+        <Link to="/" className="wordmark" aria-label="INRcade home">
           <Wordmark />
           <span translate="no">
-            Gaming<b>INR</b>
+            <b>INR</b>cade
           </span>
         </Link>
         <nav className="nav" onMouseLeave={() => setHovered(null)} onBlur={() => setHovered(null)}>
@@ -368,7 +368,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <header className="topbar">
-        <Link to="/" className="topbar-mark" aria-label="GamingINR home">
+        <Link to="/" className="topbar-mark" aria-label="INRcade home">
           <Wordmark size={28} />
         </Link>
         <SearchBox />
@@ -394,7 +394,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <TermsNotice />
         {children}
         <footer className="site-foot">
-          <span>GamingINR is free. No fees, no commissions: you buy directly from the store at its price.</span>
+          <span>INRcade is free. No fees, no commissions: you buy directly from the store at its price.</span>
           <nav aria-label="Legal">
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>

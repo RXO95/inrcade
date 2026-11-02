@@ -440,7 +440,7 @@ export async function exportMine(req: Request, env: Env) {
   return new Response(JSON.stringify(body, null, 2), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="gaminginr-my-data.json"',
+      'Content-Disposition': 'attachment; filename="inrcade-my-data.json"',
       'Cache-Control': 'no-store',
     },
   });

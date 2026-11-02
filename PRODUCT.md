@@ -16,7 +16,7 @@ PC gamers in India who buy games online and want to pay as little as possible in
 
 ## Product Purpose
 
-GamingINR compares PC game prices across stores in Indian rupees, shows each game's price history, and alerts people to free giveaways and drops below a target price. Success is a visitor finding the cheapest legitimate INR price for a game in seconds, and coming back because their wishlist told them when to buy.
+INRcade compares PC game prices across stores in Indian rupees, shows each game's price history, and alerts people to free giveaways and drops below a target price. Success is a visitor finding the cheapest legitimate INR price for a game in seconds, and coming back because their wishlist told them when to buy.
 
 ## Positioning
 
@@ -39,7 +39,7 @@ Built for Indian regional pricing first: every price is the store's INR price (n
 
 ## Brand Commitments
 
-- Name: GamingINR (working name, may change).
+- Name: INRcade (INR + arcade), at inrcade.in. Earlier working name: GamingINR.
 - Typeface: Anek Latin by Ek Type, an Indian type foundry, chosen over the generic Inter for an India-first identity. Its ₹ glyph is drawn in the face.
 
 ## Evidence on Hand

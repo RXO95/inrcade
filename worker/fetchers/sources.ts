@@ -8,7 +8,7 @@
 //  - Microsoft's product details run to 50 KB a product, too much to fetch for all ~500 Game Pass games, so Game Pass
 //    is matched by product id against the ids found while pricing the game on Microsoft Store.
 
-const UA = 'GamingINR price tracker (+https://github.com/)';
+const UA = 'INRcade price tracker (+https://github.com/)';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });

@@ -1,5 +1,5 @@
-# Posts Epic Games Store prices for India to GamingINR every 3 hours.
-# Repository secrets: GAMINGINR_URL (e.g. https://gaminginr.you.workers.dev) and INGEST_SECRET
+# Posts Epic Games Store prices for India to INRcade every 3 hours.
+# Repository secrets: INRCADE_URL (e.g. https://inrcade.in) and INGEST_SECRET
 # (the same value as `npx wrangler secret put INGEST_SECRET`).
 name: Epic prices
 on:
@@ -17,5 +17,5 @@ jobs:
           node-version: 22
       - run: node scripts/epic-feed.mjs
         env:
-          GAMINGINR_URL: ${{ secrets.GAMINGINR_URL }}
+          INRCADE_URL: ${{ secrets.INRCADE_URL }}
           INGEST_SECRET: ${{ secrets.INGEST_SECRET }}

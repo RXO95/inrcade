@@ -46,7 +46,7 @@ export function SignInDialog() {
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="signin-h" onClose={closeSignIn} onClick={(e) => e.target === e.currentTarget && closeSignIn()}>
       <div className="dialog-body">
-        <h2 id="signin-h">Sign in to GamingINR</h2>
+        <h2 id="signin-h">Sign in to INRcade</h2>
         <p className="muted">{reason}</p>
         <div className="notice">
           <p>
@@ -143,7 +143,7 @@ export function TermsNotice() {
 const COOKIE_KEY = 'gaminginr:cookie-notice';
 
 /**
- * GamingINR sets only essential cookies, so there is nothing to accept or reject; the law asks us to
+ * INRcade sets only essential cookies, so there is nothing to accept or reject; the law asks us to
  * say so clearly. The notice shows once, until dismissed.
  */
 export function CookieNotice() {

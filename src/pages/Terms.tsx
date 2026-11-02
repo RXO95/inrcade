@@ -13,15 +13,15 @@ export default function Terms() {
       <div className="grid6">
         <section className="card span4">
           <div className="prose">
-            <h2>What GamingINR is</h2>
+            <h2>What INRcade is</h2>
             <p>
-              GamingINR, run by {OPERATOR}, shows PC game prices from Steam, Epic Games Store, GOG and Microsoft Store in Indian rupees, with price history, alerts, reviews and
+              INRcade, run by {OPERATOR}, shows PC game prices from Steam, Epic Games Store, GOG and Microsoft Store in Indian rupees, with price history, alerts, reviews and
               comments. We don’t sell games. When you buy, you buy from the store, on the store’s website, under the store’s terms.
             </p>
 
             <h2>Free, with no hidden fees</h2>
             <ul>
-              <li>GamingINR is free. There is no subscription, no sign-up fee and no charge for alerts.</li>
+              <li>INRcade is free. There is no subscription, no sign-up fee and no charge for alerts.</li>
               <li>We don’t take a commission and our store links carry no affiliate codes. If that ever changes, we’ll label those links and update these terms first.</li>
               <li>We never add anything to a store’s price. What you pay is between you and the store.</li>
             </ul>
@@ -49,7 +49,7 @@ export default function Terms() {
               <li>No paid, gifted, swapped or otherwise rewarded reviews, no reviews of your own game or a competitor’s, and no reviews written for someone else.</li>
               <li>No spam, advertising, abuse, hate, harassment, personal information about others, or anything illegal.</li>
               <li>
-                You keep ownership of what you write. You let us show it on GamingINR for as long as it is up, and you can delete it any time.
+                You keep ownership of what you write. You let us show it on INRcade for as long as it is up, and you can delete it any time.
               </li>
               <li>
                 Anyone signed in can report a review or comment as fake, spam or abusive. After several reports it is hidden while we look at it. We may remove content or close
@@ -64,13 +64,13 @@ export default function Terms() {
 
             <h2>Names and pictures</h2>
             <p>
-              Game names, cover art and store names belong to their owners and are shown only to identify the games and stores. GamingINR isn’t affiliated with or endorsed by
+              Game names, cover art and store names belong to their owners and are shown only to identify the games and stores. INRcade isn’t affiliated with or endorsed by
               Steam, Valve, Epic Games, GOG or Microsoft.
             </p>
 
             <h2>Liability</h2>
             <p>
-              GamingINR is provided as is. To the extent the law allows, we are not liable for losses from relying on a price, a missed deal, a store’s actions, or the site being
+              INRcade is provided as is. To the extent the law allows, we are not liable for losses from relying on a price, a missed deal, a store’s actions, or the site being
               unavailable. Nothing here limits rights you have under Indian consumer law.
             </p>
 

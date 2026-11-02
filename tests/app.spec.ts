@@ -114,7 +114,7 @@ test('Steam ratings show in Steam\'s words and sort the list', async ({ page }) 
 test('signed out: saving asks to sign in', async ({ page }) => {
   await page.goto('/game/elden-ring');
   await page.getByRole('button', { name: 'Add to wishlist' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Sign in to GamingINR' });
+  const dialog = page.getByRole('dialog', { name: 'Sign in to INRcade' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Not your email')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeDisabled();
@@ -240,7 +240,7 @@ test('game links carry their own share preview', async ({ request }) => {
   expect(html).toContain('<meta property="og:title" content="Hades price in India: ₹549 (50% off)">');
   expect(html).toContain('og:image');
   expect(html.match(/property="og:title"/g)).toHaveLength(1);
-  expect(await (await request.get('/manifest.webmanifest')).json()).toMatchObject({ name: 'GamingINR', display: 'standalone' });
+  expect(await (await request.get('/manifest.webmanifest')).json()).toMatchObject({ name: 'INRcade', display: 'standalone' });
 });
 
 test('search offers Steam games we do not track yet', async ({ page }, info) => {
@@ -255,7 +255,7 @@ test('search offers Steam games we do not track yet', async ({ page }, info) => 
   const option = page.getByRole('option', { name: /Hollow Knight: Silksong/ });
   await expect(option).toContainText('Track');
   await option.click();
-  await expect(page.getByRole('dialog', { name: 'Sign in to GamingINR' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Sign in to INRcade' })).toBeVisible();
 
   await signIn(page, player(info), '/');
   await page.getByRole('combobox', { name: 'Search games' }).fill('silk');
@@ -350,7 +350,7 @@ test('Epic prices are accepted only with the ingest secret', async ({ request },
 test('signing in needs the consent box ticked', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Sign in to GamingINR' });
+  const dialog = page.getByRole('dialog', { name: 'Sign in to INRcade' });
   const go = dialog.getByRole('button', { name: 'Continue with Google' });
   await expect(go).toBeDisabled();
   await expect(dialog.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
@@ -399,7 +399,7 @@ test('policies are reachable and name a contact', async ({ page }) => {
     await expect(page.locator('main a[href^="mailto:"]').first()).toHaveAttribute('href', 'mailto:rakshitkumar.dev@gmail.com');
   }
   await page.goto('/terms');
-  await expect(page.getByText('GamingINR is free. There is no subscription')).toBeVisible();
+  await expect(page.getByText('INRcade is free. There is no subscription')).toBeVisible();
   await expect(page.locator('.site-foot')).toContainText('No fees, no commissions');
 });
 
@@ -407,7 +407,7 @@ test('download my data has no email and the right profile', async ({ page }, inf
   const name = player(info);
   await signIn(page, name);
   const res = await page.request.get('/api/me/export');
-  expect(res.headers()['content-disposition']).toContain('gaminginr-my-data.json');
+  expect(res.headers()['content-disposition']).toContain('inrcade-my-data.json');
   const data = await res.json();
   expect(data.profile.name).toBe(name);
   expect(data.profile.terms_version).toBe(1);

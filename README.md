@@ -1,4 +1,4 @@
-# GamingINR
+# INRcade
 
 PC game prices in Indian rupees, with price history, price alerts, free-game alerts, a wishlist, reviews and comments.
 
@@ -72,10 +72,10 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 7. **Epic prices:**
    - Make up a long random secret and give it to the Worker: `npx wrangler secret put INGEST_SECRET`.
    - Push this folder to a GitHub repository.
-   - Under Settings → Secrets and variables → Actions, add `GAMINGINR_URL` (your address) and `INGEST_SECRET` (the same value).
+   - Under Settings → Secrets and variables → Actions, add `INRCADE_URL` (your address) and `INGEST_SECRET` (the same value).
    - The *Epic prices* workflow runs every 3 hours. Run it once by hand from the Actions tab.
 
-   Locally: `GAMINGINR_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
+   Locally: `INRCADE_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
 8. **Moderators:**
    - Sign in on the live site.
    - From the menu under your picture, choose **Download my data**, and copy `googleAccountId` from the file.

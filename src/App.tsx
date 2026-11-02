@@ -16,15 +16,15 @@ import Cookies from './pages/Cookies';
 import Moderation from './pages/Moderation';
 
 const TITLES: Record<string, string> = {
-  '/': 'GamingINR · PC game prices in rupees',
-  '/deals': 'Deals · GamingINR',
-  '/free': 'Free games · GamingINR',
-  '/wishlist': 'Wishlist · GamingINR',
-  '/alerts': 'Alerts · GamingINR',
-  '/privacy': 'Privacy Policy · GamingINR',
-  '/terms': 'Terms of Service · GamingINR',
-  '/cookies': 'Cookie Policy · GamingINR',
-  '/moderation': 'Moderation · GamingINR',
+  '/': 'INRcade · PC game prices in rupees',
+  '/deals': 'Deals · INRcade',
+  '/free': 'Free games · INRcade',
+  '/wishlist': 'Wishlist · INRcade',
+  '/alerts': 'Alerts · INRcade',
+  '/privacy': 'Privacy Policy · INRcade',
+  '/terms': 'Terms of Service · INRcade',
+  '/cookies': 'Cookie Policy · INRcade',
+  '/moderation': 'Moderation · INRcade',
 };
 
 export default function App() {

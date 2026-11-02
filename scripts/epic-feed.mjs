@@ -1,10 +1,10 @@
 // Fetches Epic's public storefront feed for India, keeps the base games with a rupee price,
-// and posts them to the GamingINR Worker. Run by .github/workflows/epic-prices.yml every 3 hours.
-//   GAMINGINR_URL=https://… INGEST_SECRET=… node scripts/epic-feed.mjs
-const url = process.env.GAMINGINR_URL;
+// and posts them to the INRcade Worker. Run by .github/workflows/epic-prices.yml every 3 hours.
+//   INRCADE_URL=https://… INGEST_SECRET=… node scripts/epic-feed.mjs
+const url = process.env.INRCADE_URL;
 const secret = process.env.INGEST_SECRET;
 if (!url || !secret) {
-  console.error('Set GAMINGINR_URL and INGEST_SECRET.');
+  console.error('Set INRCADE_URL and INGEST_SECRET.');
   process.exit(1);
 }
 

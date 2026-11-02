@@ -15,7 +15,7 @@ export default function Privacy() {
           <div className="prose">
             <h2>Who is responsible</h2>
             <p>
-              GamingINR is run by {OPERATOR}, who decides how your data is used (the “data fiduciary” under India’s Digital Personal Data Protection Act, 2023). Questions,
+              INRcade is run by {OPERATOR}, who decides how your data is used (the “data fiduciary” under India’s Digital Personal Data Protection Act, 2023). Questions,
               requests and complaints: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
             </p>
 
@@ -51,7 +51,7 @@ export default function Privacy() {
               </li>
               <li>
                 <strong>Steam, Epic Games, Microsoft and GOG</strong>: game pictures load from their servers, which see your IP address. When you click Buy or Claim you leave
-                GamingINR for that store, and its own privacy policy applies.
+                INRcade for that store, and its own privacy policy applies.
               </li>
             </ul>
 

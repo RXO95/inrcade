@@ -24,7 +24,7 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
     const url = new URL(`/game/${slug}`, env.APP_URL).toString();
     const tags = [
       `<meta property="og:type" content="website">`,
-      `<meta property="og:site_name" content="GamingINR">`,
+      `<meta property="og:site_name" content="INRcade">`,
       `<meta property="og:title" content="${esc(title)}">`,
       `<meta property="og:description" content="${esc(desc)}">`,
       `<meta property="og:url" content="${esc(url)}">`,
@@ -34,7 +34,7 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
     ].join('');
 
     return new HTMLRewriter()
-      .on('title', { element: (e) => void e.setInnerContent(`${title} · GamingINR`) })
+      .on('title', { element: (e) => void e.setInnerContent(`${title} · INRcade`) })
       .on('meta[name="description"]', { element: (e) => void e.setAttribute('content', desc) })
       .on('meta[property^="og:"]', { element: (e) => void e.remove() }) // the home page's own tags
       .on('head', { element: (e) => void e.append(tags, { html: true }) })

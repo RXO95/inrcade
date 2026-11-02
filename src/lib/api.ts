@@ -15,7 +15,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Can't reach GamingINR. Check your connection and try again.");
+    throw new ApiError(0, "Can't reach INRcade. Check your connection and try again.");
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);

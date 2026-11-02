@@ -1,4 +1,4 @@
-// Who runs GamingINR and which version of the terms people have agreed to.
+// Who runs INRcade and which version of the terms people have agreed to.
 // Raise TERMS_VERSION whenever the Terms of Service or Privacy Policy change in a way people must accept;
 // signed-in players are then asked to agree again before they can save anything.
 

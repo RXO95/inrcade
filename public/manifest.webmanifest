@@ -1,6 +1,6 @@
 {
-  "name": "GamingINR",
-  "short_name": "GamingINR",
+  "name": "INRcade",
+  "short_name": "INRcade",
   "description": "PC game prices in Indian rupees, with price alerts and free-game alerts.",
   "start_url": "/",
   "scope": "/",

@@ -21,13 +21,13 @@ export default function Cookies() {
           <div className="prose">
             <h2>Only what the site needs to work</h2>
             <p>
-              GamingINR sets no advertising, analytics, tracking or social media cookies, and no third party sets cookies through our pages. Everything below is essential, so
+              INRcade sets no advertising, analytics, tracking or social media cookies, and no third party sets cookies through our pages. Everything below is essential, so
               there’s nothing to accept or reject. If you block cookies, browsing still works; only signing in won’t.
             </p>
           </div>
           <div className="table-wrap">
             <table className="cookie-table">
-              <caption className="visually-hidden">Cookies and browser storage used by GamingINR</caption>
+              <caption className="visually-hidden">Cookies and browser storage used by INRcade</caption>
               <thead>
                 <tr>
                   <th scope="col">Name</th>

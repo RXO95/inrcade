@@ -165,7 +165,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
   const entrance = useEntrance();
 
   useEffect(() => {
-    if (deal) document.title = `${deal.game.title} price in India · GamingINR`;
+    if (deal) document.title = `${deal.game.title} price in India · INRcade`;
   }, [deal]);
 
   if (!deal) return <NotFound />;
@@ -359,7 +359,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
                   {best.currency === 'USD' && ' GOG charges in US dollars, so your bank may add a foreign-currency fee.'}
                 </>
               )}{' '}
-              You pay the store directly at the price shown there; GamingINR adds nothing and takes no commission.
+              You pay the store directly at the price shown there; INRcade adds nothing and takes no commission.
             </p>
           </motion.section>
 
