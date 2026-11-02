@@ -67,7 +67,13 @@ async function handleApi(req: Request, env: Env) {
 
 export default {
   async fetch(req, env) {
-    const { pathname } = new URL(req.url);
+    const { pathname, search, hostname } = new URL(req.url);
+    // One address: www and the old workers.dev address send visitors (and search engines) to APP_URL.
+    // Only page loads move; local development (an http APP_URL) never redirects.
+    const app = new URL(env.APP_URL);
+    if (app.protocol === 'https:' && hostname !== app.hostname && (req.method === 'GET' || req.method === 'HEAD')) {
+      return Response.redirect(new URL(pathname + search, app).toString(), 301);
+    }
     const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
     if (game && req.method === 'GET') return gamePage(req, env, game[1]);
     if (pathname === '/sitemap.xml') return sitemap(env);

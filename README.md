@@ -56,7 +56,7 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 1. **Log in:** `npx wrangler login`
 2. **Create the database:** `npx wrangler d1 create gaminginr`, then paste the printed `database_id` into `wrangler.jsonc`.
 3. **Create the tables:** `npm run db:migrate:remote`
-4. **Deploy:** `npm run deploy`. It prints your address, like `https://gaminginr.<you>.workers.dev`. Put that in `APP_URL` in `wrangler.jsonc` and deploy again.
+4. **Deploy:** `npm run deploy`. The live site is **https://inrcade.in**: the domain is a zone in the same Cloudflare account, and `routes` in `wrangler.jsonc` attaches it (and www) to the Worker. `APP_URL` must match; any other address (www, `gaminginr.<you>.workers.dev`) redirects there. Without a domain, remove `routes` and set `APP_URL` to the workers.dev address the deploy prints.
 5. **Google sign-in:**
    - In Google Cloud Console, go to APIs & Services, then Credentials.
    - Create an OAuth client ID of type *Web application*.

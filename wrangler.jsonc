@@ -23,8 +23,13 @@
   "triggers": { "crons": ["*/30 * * * *", "10,40 * * * *", "25,55 * * * *", "20 */2 * * *"] },
   "vars": {
     // The public address, used for the Google sign-in redirect and the same-origin check.
-    "APP_URL": "https://gaminginr.gaminginr.workers.dev"
+    "APP_URL": "https://inrcade.in"
   },
+  // inrcade.in is the site; www and the workers.dev address redirect to it (worker/index.ts).
+  "routes": [
+    { "pattern": "inrcade.in", "custom_domain": true },
+    { "pattern": "www.inrcade.in", "custom_domain": true }
+  ],
   "workers_dev": true,
   // Each deploy would otherwise also get its own public preview address.
   "preview_urls": false,
