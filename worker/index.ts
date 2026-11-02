@@ -1,0 +1,89 @@
+import * as api from './api';
+import { devLogin, googleCallback, googleStart, signOut } from './auth';
+import { assertSameOrigin, HttpError, json, type Env } from './http';
+import { ingestEpic } from './ingest';
+import { gamePage } from './meta';
+import { refresh, tasksFor } from './refresh';
+
+type Handler = (req: Request, env: Env, params: string[]) => Promise<Response>;
+
+// [method, path pattern, handler]. Patterns capture one path segment per group.
+const routes: [string, RegExp, Handler][] = [
+  ['GET', /^\/api\/catalog$/, (_r, env) => api.catalog(env)],
+  ['GET', /^\/api\/games\/([a-z0-9-]+)\/history$/, (_r, env, [slug]) => api.history(env, slug)],
+  ['GET', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (_r, env, [slug]) => api.listReviews(env, slug)],
+  ['POST', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (r, env, [slug]) => api.postReview(r, env, slug)],
+  ['DELETE', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (r, env, [slug]) => api.deleteReview(r, env, slug)],
+  ['DELETE', /^\/api\/comments\/(\d+)$/, (r, env, [id]) => api.deleteComment(r, env, Number(id))],
+  ['GET', /^\/api\/games\/([a-z0-9-]+)\/comments$/, (_r, env, [slug]) => api.listComments(env, slug)],
+  ['POST', /^\/api\/games\/([a-z0-9-]+)\/comments$/, (r, env, [slug]) => api.postComment(r, env, slug)],
+  ['GET', /^\/api\/steam\/search$/, (r, env) => api.searchSteam(r, env)],
+  ['POST', /^\/api\/games\/track$/, (r, env) => api.trackGame(r, env)],
+  ['GET', /^\/api\/me$/, (r, env) => api.me(r, env)],
+  ['DELETE', /^\/api\/me$/, (r, env) => api.deleteAccount(r, env)],
+  ['GET', /^\/api\/me\/export$/, (r, env) => api.exportMine(r, env)],
+  ['POST', /^\/api\/consent$/, (r, env) => api.consent(r, env)],
+  ['POST', /^\/api\/reports$/, (r, env) => api.report(r, env)],
+  ['PUT', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.putWish(r, env, slug)],
+  ['DELETE', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.deleteWish(r, env, slug)],
+  ['PUT', /^\/api\/prefs$/, (r, env) => api.putPrefs(r, env)],
+  ['POST', /^\/api\/alerts\/read$/, (r, env) => api.readAlerts(r, env)],
+  ['POST', /^\/api\/ingest\/epic$/, (r, env) => ingestEpic(r, env)],
+  ['GET', /^\/api\/auth\/google$/, (r, env) => googleStart(r, env)],
+  ['GET', /^\/api\/auth\/google\/callback$/, (r, env) => googleCallback(r, env)],
+  ['GET', /^\/api\/auth\/dev$/, (r, env) => devLogin(r, env)],
+  [
+    'POST',
+    /^\/api\/auth\/logout$/,
+    async (r, env) => {
+      assertSameOrigin(r, env);
+      return signOut(r, env);
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/dev\/refresh$/,
+    async (_r, env) => {
+      if (env.DEV_REFRESH !== '1') throw new HttpError(404, 'Not found.');
+      return json(await refresh(env));
+    },
+  ],
+];
+
+async function handleApi(req: Request, env: Env) {
+  const { pathname } = new URL(req.url);
+  let pathMatched = false;
+  for (const [method, pattern, handler] of routes) {
+    const m = pathname.match(pattern);
+    if (!m) continue;
+    pathMatched = true;
+    if (method === req.method || (method === 'GET' && req.method === 'HEAD')) return handler(req, env, m.slice(1));
+  }
+  throw new HttpError(pathMatched ? 405 : 404, pathMatched ? 'Method not allowed.' : 'No such API route.');
+}
+
+export default {
+  async fetch(req, env) {
+    const { pathname } = new URL(req.url);
+    const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
+    if (game && req.method === 'GET') return gamePage(req, env, game[1]);
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      return await handleApi(req, env);
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, { status: e.status });
+      console.error(e);
+      return json({ error: 'Something went wrong on our side. Try again in a minute.' }, { status: 500 });
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    const tasks = tasksFor(event.cron);
+    ctx.waitUntil(
+      refresh(env, tasks).then((r) => {
+        if (r.errors.length) console.warn('refresh finished with errors', tasks, r);
+        else console.log('refresh', tasks, r);
+      }),
+    );
+  },
+} satisfies ExportedHandler<Env>;

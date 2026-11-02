@@ -1,0 +1,109 @@
+// The shapes the API returns. Shared by the Worker and the React app.
+
+export type StoreId = 'steam' | 'epic' | 'gog' | 'microsoft';
+
+export interface Offer {
+  store: StoreId;
+  price: number; // whole rupees the buyer pays; for GOG an estimate converted from USD
+  base: number; // whole rupees, the store's regular price
+  currency: 'INR' | 'USD'; // what the store actually charges in
+  priceMinor: number | null; // in `currency` minor units (cents for USD)
+  url: string;
+  endsAt: string | null; // when the current discount ends, if the store says
+  checkedAt: string; // when we last saw this price
+}
+
+export interface Game {
+  slug: string;
+  appId: number | null;
+  title: string;
+  developer: string | null;
+  year: number | null;
+  genres: string[];
+  image: string | null;
+  homeStore: StoreId; // the store whose price history the chart shows: Steam, or Epic for Epic-only games
+  base: number | null; // home store's regular price, whole rupees
+  offers: Offer[]; // cheapest first
+  low: { price: number; date: string } | null; // lowest home-store price we have recorded, last 12 months
+  trackedSince: string | null; // first day we recorded a home-store price
+  gogChecked: boolean; // false until the fetcher has looked the game up on GOG
+  msChecked: boolean; // same, for Microsoft Store
+  steamChecked: boolean; // false for a game first seen on Epic until we have searched Steam for it
+}
+
+export interface Giveaway {
+  id: string;
+  store: StoreId;
+  title: string;
+  slug: string | null; // a game in our catalogue, when we track it
+  image: string | null;
+  url: string;
+  worth: number | null;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface Catalog {
+  updatedAt: string | null; // when prices were last fetched
+  usdInr: number | null; // exchange rate used for GOG estimates
+  games: Game[];
+  giveaways: Giveaway[]; // live and upcoming, plus the last 30 days of ended ones
+}
+
+export interface PricePoint {
+  date: string; // YYYY-MM-DD the Steam price changed to `price`
+  price: number;
+}
+
+export interface User {
+  id: number;
+  name: string;
+  avatar: string | null;
+}
+
+export interface WishItem {
+  addedAt: string;
+  target: number | null;
+  alerts: boolean;
+}
+
+export interface Me {
+  user: User | null;
+  termsVersion: number | null; // the terms version this player agreed to; null when signed out
+  wishlist: Record<string, WishItem>;
+  freeAlerts: boolean;
+  readAlerts: string[];
+}
+
+export interface Review {
+  id: number;
+  user: User;
+  recommended: boolean;
+  hours: number | null;
+  text: string;
+  at: string;
+}
+
+export interface Comment {
+  id: number;
+  user: User | null; // null once deleted; the comment stays only to hold its replies
+  deleted: boolean;
+  text: string;
+  at: string;
+  replies: Comment[];
+}
+
+export interface SteamHit {
+  appId: number;
+  title: string;
+  image: string | null;
+  price: number | null; // whole rupees on Steam India
+  slug: string | null; // set when we already track it
+}
+
+export const LIMITS = {
+  reviewMin: 20,
+  reviewMax: 4000,
+  commentMax: 2000,
+  targetMax: 100000,
+} as const;

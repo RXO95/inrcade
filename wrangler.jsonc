@@ -1,0 +1,32 @@
+// One Cloudflare Worker serves the built site, the /api, and the price fetcher on a schedule.
+// Free plan: static files are free and unlimited; the Worker gets 100,000 requests a day.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gaminginr",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-10-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/game/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gaminginr",
+      "database_id": "03cba38b-112b-4639-85c4-624c7a67b2a1",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The fetcher, split so each run stays inside free-plan limits (worker/refresh.ts maps each one to its task).
+  "triggers": { "crons": ["*/30 * * * *", "10,40 * * * *", "25,55 * * * *", "20 */2 * * *"] },
+  "vars": {
+    // The public address, used for the Google sign-in redirect and the same-origin check.
+    "APP_URL": "https://gaminginr.gaminginr.workers.dev"
+  },
+  "workers_dev": true,
+  // Each deploy would otherwise also get its own public preview address.
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

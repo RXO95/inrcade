@@ -1,0 +1,21 @@
+# Posts Epic Games Store prices for India to GamingINR every 3 hours.
+# Repository secrets: GAMINGINR_URL (e.g. https://gaminginr.you.workers.dev) and INGEST_SECRET
+# (the same value as `npx wrangler secret put INGEST_SECRET`).
+name: Epic prices
+on:
+  schedule:
+    - cron: '15 */3 * * *'
+  workflow_dispatch:
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/epic-feed.mjs
+        env:
+          GAMINGINR_URL: ${{ secrets.GAMINGINR_URL }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}

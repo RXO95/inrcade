@@ -1,0 +1,92 @@
+# GamingINR
+
+PC game prices in Indian rupees, with price history, price alerts, free-game alerts, a wishlist, reviews and comments.
+
+One Cloudflare Worker does everything, on the free plan:
+- serves the React site (`src/`) as static files
+- answers the API (`worker/`), with data in a D1 database (`migrations/`)
+- runs the price fetcher every 30 minutes (`worker/refresh.ts`)
+
+## Where prices come from
+
+| Store | What we get | How |
+|---|---|---|
+| Steam | INR price and regular price for every tracked game; new games from Steam's India specials | `appdetails?cc=in`, `featuredcategories?cc=in` |
+| GOG | Price for games sold on GOG, found by exact title | `catalog.gog.com` with `countryCode=IN`. GOG charges Indian buyers in **USD**, so the site shows the dollar price and a rupee estimate marked ≈, at the day's rate from open.er-api.com |
+| Epic | INR prices for the ~150–350 games Epic is featuring (sales, top sellers, new releases), with sale end dates; free giveaways | Epic's public storefront feed and free-games feed for India. Its store search is bot-protected and is not used. The storefront feed is 1.7 MB, so a GitHub Action fetches it and posts the prices to the Worker (`scripts/epic-feed.mjs`) |
+| Microsoft Store | INR prices for the PC version, with sale end dates, found by exact title | Microsoft's public store catalogue for India (`displaycatalog.mp.microsoft.com`) |
+
+History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
+
+IsThereAnyDeal's API would add more stores, but its terms forbid sites that compete with it, which a price-comparison site does.
+
+The catalogue grows two ways: the fetcher adds games from Steam's India specials, top sellers and new releases, and signed-in players can add any Steam game from search (20 a day each). Free-to-play games, soundtracks and DLC are refused, because there's no game price to track.
+
+## What players can do
+
+- Compare Steam and GOG prices in rupees, with a Steam price history chart
+- Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free
+- Review games (one review each, editable) and discuss them in threaded comments
+- Delete their own reviews and comments, or their whole account (menu under their picture)
+- Share a game: links show the game, its rupee price and cover in WhatsApp and other apps
+- Install the site as an app on Android or iOS (Add to Home Screen)
+
+## Run it locally
+
+```bash
+npm install
+npm run db:migrate      # creates the local D1 database with the starting 24 games
+npm run dev             # site on http://localhost:5173, Worker on :8787
+npm run refresh         # in another terminal: fetch real prices now
+```
+
+Locally, **Sign in** logs you in as "Dev player" without Google (`DEV_LOGIN=1` in `.dev.vars`). Production never has this switch.
+
+```bash
+npm test                # Playwright, desktop and phone, on a throwaway database (tests/fixtures.sql)
+```
+
+## Deploy free on Cloudflare
+
+1. **Log in:** `npx wrangler login`
+2. **Create the database:** `npx wrangler d1 create gaminginr`, then paste the printed `database_id` into `wrangler.jsonc`.
+3. **Create the tables:** `npm run db:migrate:remote`
+4. **Deploy:** `npm run deploy`. It prints your address, like `https://gaminginr.<you>.workers.dev`. Put that in `APP_URL` in `wrangler.jsonc` and deploy again.
+5. **Google sign-in:**
+   - In Google Cloud Console, go to APIs & Services, then Credentials.
+   - Create an OAuth client ID of type *Web application*.
+   - Add the authorised redirect URI `https://<your address>/api/auth/google/callback`.
+   - Configure the OAuth consent screen (External, with the app name and your email).
+   - Then run:
+     ```bash
+     npx wrangler secret put GOOGLE_CLIENT_ID
+     npx wrangler secret put GOOGLE_CLIENT_SECRET
+     ```
+   Until these are set, the site works for browsing, and Sign in tells people it isn't switched on yet.
+6. **Prices:** the cron fills Steam, GOG and Microsoft prices within 30 minutes. Watch it with `npx wrangler tail`.
+7. **Epic prices:**
+   - Make up a long random secret and give it to the Worker: `npx wrangler secret put INGEST_SECRET`.
+   - Push this folder to a GitHub repository.
+   - Under Settings → Secrets and variables → Actions, add `GAMINGINR_URL` (your address) and `INGEST_SECRET` (the same value).
+   - The *Epic prices* workflow runs every 3 hours. Run it once by hand from the Actions tab.
+
+   Locally: `GAMINGINR_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
+
+Free-plan limits that matter: 100,000 Worker requests a day (static files are free; API calls and game-page visits count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
+
+**Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `src/lib/site.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
+
+## Where things are
+
+| | |
+|---|---|
+| `worker/index.ts` | Routes, and the cron entry point |
+| `worker/api.ts` | Catalogue, history, wishlist, prefs, alerts, reviews, comments |
+| `worker/auth.ts` | Google sign-in (OAuth with PKCE) and cookie sessions |
+| `worker/meta.ts` | Per-game share previews (title, price, image) |
+| `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
+| `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
+| `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
+| `shared/types.ts` | API shapes, used by both sides |
+| `src/lib/catalog.ts`, `src/lib/store.ts` | The site's data and session layers |
+| `PRODUCT.md` | Product brief used by the impeccable design skill |

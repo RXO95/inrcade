@@ -1,0 +1,396 @@
+import { test, expect, request as playwrightRequest, type Page } from '@playwright/test';
+
+// Fail any test that logs a page error or console error. The cookie notice is dismissed up front
+// (one test below checks it) so it never sits over a button another test clicks.
+test.beforeEach(async ({ page }, info) => {
+  if (!info.title.startsWith('cookie notice')) {
+    await page.addInitScript(() => localStorage.setItem('gaminginr:cookie-notice', '1'));
+  }
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && !/\b(401|403)\b/.test(m.text()) && errors.push(m.text()));
+  (page as Page & { errors: string[] }).errors = errors;
+});
+test.afterEach(async ({ page }) => {
+  expect((page as Page & { errors: string[] }).errors).toEqual([]);
+});
+
+/** Signs in as a test player (local dev login) and lands on `next`. Each test uses its own player. */
+async function signIn(page: Page, name: string, next = '/') {
+  await page.goto(`/api/auth/dev?name=${encodeURIComponent(name)}&next=${encodeURIComponent(next)}`);
+  await expect(page.getByRole('button', { name: `Account: ${name}` })).toBeVisible();
+}
+
+const player = (testInfo: { title: string; project: { name: string } }) => `${testInfo.project.name} ${testInfo.title}`.slice(0, 50);
+
+test('home shows prices from the API and the live giveaway', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PC game prices in rupees, today');
+  await expect(page.getByRole('heading', { name: 'Free to keep right now' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dead Cells' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Hades' }).first()).toBeVisible();
+  await expect(page.getByText('₹549').first()).toBeVisible();
+});
+
+test('search finds a game and opens its price page with history', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search games' });
+  await box.fill('hades');
+  await expect(page.getByRole('option', { name: /Hades/ })).toBeVisible();
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/game\/hades$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Hades' })).toBeVisible();
+  // Tracked for 100 days, so the chart starts there and says so.
+  await expect(page.getByRole('img', { name: /^Steam price since .*: lowest ₹549, now ₹549, regular price ₹1,100/ })).toBeVisible();
+  await expect(page.getByText(/Tracking since/)).toBeVisible();
+  // On the deals list, a month or more of history earns the lowest-price flag.
+  await page.goto('/deals?show=lows');
+  await expect(page.getByRole('link', { name: 'Hades' })).toBeVisible();
+});
+
+test('GOG prices are converted and labelled', async ({ page }) => {
+  await page.goto('/game/cyberpunk-2077');
+  await expect(page.getByText('Charged as $10.55')).toBeVisible();
+  await expect(page.getByText('≈ ₹1,005').first()).toBeVisible();
+});
+
+test('deal filters change the list and stay in the URL', async ({ page }) => {
+  await page.goto('/deals');
+  await page.getByRole('button', { name: /Under ₹500/ }).click();
+  await expect(page).toHaveURL(/show=under500/);
+  await expect.poll(async () => (await page.locator('.rows .row .price').allInnerTexts()).every((p) => Number(p.replace(/[₹,≈\s]/g, '')) < 500)).toBe(true);
+  await expect(page.getByRole('link', { name: 'Hollow Knight' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Under ₹500/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('signed out: saving asks to sign in', async ({ page }) => {
+  await page.goto('/game/elden-ring');
+  await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to GamingINR' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Not your email')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Not now' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('wishlist, target price and alert are saved to the account', async ({ page }, info) => {
+  await signIn(page, player(info), '/game/cyberpunk-2077');
+  await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await expect(page.getByRole('button', { name: 'On your wishlist' })).toBeVisible();
+
+  // A target above today's best price triggers an alert straight away.
+  await page.getByLabel('Tell me when it costs').fill('1200');
+  await page.getByRole('button', { name: 'Set alert' }).click();
+  await expect(page.getByText("It's there now")).toBeVisible();
+
+  // Saved on the server: a fresh page load still has it.
+  await page.goto('/alerts');
+  await expect(page.getByText(/Cyberpunk 2077 is ₹962/)).toBeVisible();
+  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeDisabled();
+
+  await page.goto('/wishlist');
+  await expect(page.getByRole('button', { name: /At your price/ })).toContainText('1');
+  await page.getByRole('button', { name: 'Remove Cyberpunk 2077 from wishlist' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('link', { name: 'Cyberpunk 2077' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Cyberpunk 2077' })).toBeVisible();
+});
+
+test('a bad target price shows how to fix it', async ({ page }, info) => {
+  await signIn(page, player(info), '/game/hades');
+  await page.getByLabel('Tell me when it costs').fill('cheap');
+  await page.getByRole('button', { name: 'Set alert' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Enter a price in rupees' })).toBeVisible();
+});
+
+test('post a review, then edit it', async ({ page }, info) => {
+  const name = player(info);
+  await signIn(page, name, '/game/hollow-knight?tab=reviews');
+  await page.getByRole('button', { name: 'Post review' }).click();
+  await expect(page.getByText('Choose whether you recommend it.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Yes' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await page.getByRole('textbox', { name: 'Your review' }).fill('Worth every rupee at the sale price. Tight combat and a great soundtrack.');
+  await page.getByLabel('Hours played').fill('42');
+  await page.getByRole('button', { name: 'Post review' }).click();
+  await expect(page.getByText('Confirm that you played it')).toBeVisible();
+  await page.getByLabel(/my own honest opinion/).check();
+  await page.getByRole('button', { name: 'Post review' }).click();
+  await expect(page.locator('.review p').filter({ hasText: 'Worth every rupee at the sale price.' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Edit your review' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Your review' }).fill('Even better on a second run. Still worth every rupee.');
+  await page.getByLabel(/my own honest opinion/).check();
+  await page.getByRole('button', { name: 'Update review' }).click();
+  await expect(page.locator('.review p').filter({ hasText: 'Even better on a second run.' })).toBeVisible();
+  await expect(page.locator('.review p').filter({ hasText: 'Tight combat' })).toHaveCount(0);
+});
+
+test('comment and reply', async ({ page }, info) => {
+  await signIn(page, player(info), '/game/elden-ring?tab=comments');
+  const text = `Is the Steam price the same with an Indian card? (${info.project.name})`;
+  await page.getByLabel('Add a comment').fill(text);
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  await expect(page.getByText(text)).toBeVisible();
+
+  const thread = page.locator('li').filter({ hasText: text }).first();
+  await thread.getByRole('button', { name: 'Reply' }).click();
+  await page.getByLabel('Your reply').fill(`Yes, it charged the same. (${info.project.name})`);
+  await page.getByRole('button', { name: 'Post reply' }).click();
+  await expect(page.getByText(`Yes, it charged the same. (${info.project.name})`)).toBeVisible();
+});
+
+test('free-game alerts put live giveaways in Alerts', async ({ page }, info) => {
+  await signIn(page, player(info), '/free');
+  await expect(page.getByRole('heading', { name: 'Free to keep now' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coming next' })).toBeVisible();
+  await expect(page.getByText('A Game We Do Not Track')).toBeVisible();
+  const toggle = page.getByRole('switch', { name: 'Alert me to every free game' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/alerts');
+  await expect(page.getByText('Dead Cells is free to keep')).toBeVisible();
+});
+
+test('sign out ends the session', async ({ page }, info) => {
+  const name = player(info);
+  await signIn(page, name);
+  await page.getByRole('button', { name: `Account: ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+});
+
+test('the API refuses writes without a session or from another site', async ({ request }) => {
+  const anon = await request.put('/api/wishlist/hades', { data: {} });
+  expect(anon.status()).toBe(401);
+  const cross = await request.put('/api/wishlist/hades', { data: {}, headers: { Origin: 'https://evil.example' } });
+  expect(cross.status()).toBe(403);
+  const refresh = await request.post('/api/dev/refresh');
+  expect(refresh.status()).toBe(404);
+});
+
+test('unknown pages explain what to do', async ({ page }) => {
+  await page.goto('/game/not-a-game');
+  await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();
+  await page.getByRole('link', { name: "See today's deals" }).click();
+  await expect(page).toHaveURL(/\/deals$/);
+});
+
+test('game links carry their own share preview', async ({ request }) => {
+  const html = await (await request.get('/game/hades')).text();
+  expect(html).toContain('<meta property="og:title" content="Hades price in India: ₹549 (50% off)">');
+  expect(html).toContain('og:image');
+  expect(html.match(/property="og:title"/g)).toHaveLength(1);
+  expect(await (await request.get('/manifest.webmanifest')).json()).toMatchObject({ name: 'GamingINR', display: 'standalone' });
+});
+
+test('search offers Steam games we do not track yet', async ({ page }, info) => {
+  // Steam itself is mocked here so the test does not depend on the live store.
+  await page.route('**/api/steam/search?**', (r) =>
+    r.fulfill({ json: [{ appId: 1030300, title: 'Hollow Knight: Silksong', image: null, price: 880, slug: null }] }),
+  );
+  await page.route('**/api/games/track', (r) => r.fulfill({ status: 201, json: { slug: 'hollow-knight' } }));
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search games' });
+  await box.fill('silk');
+  const option = page.getByRole('option', { name: /Hollow Knight: Silksong/ });
+  await expect(option).toContainText('Track');
+  await option.click();
+  await expect(page.getByRole('dialog', { name: 'Sign in to GamingINR' })).toBeVisible();
+
+  await signIn(page, player(info), '/');
+  await page.getByRole('combobox', { name: 'Search games' }).fill('silk');
+  await page.getByRole('option', { name: /Hollow Knight: Silksong/ }).click();
+  await expect(page).toHaveURL(/\/game\/hollow-knight$/);
+});
+
+test('delete your own review and comment', async ({ page }, info) => {
+  await signIn(page, player(info), '/game/dead-cells?tab=reviews');
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await page.getByRole('textbox', { name: 'Your review' }).fill('A review I am about to delete, long enough.');
+  await page.getByLabel(/my own honest opinion/).check();
+  await page.getByRole('button', { name: 'Post review' }).click();
+  await page.getByRole('button', { name: 'Delete review' }).click();
+  await page.getByRole('group', { name: 'Delete your review?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('No reviews of Dead Cells yet')).toBeVisible();
+
+  await page.getByRole('tab', { name: /Comments/ }).click();
+  const text = `Deleting this soon (${info.project.name})`;
+  await page.getByLabel('Add a comment').fill(text);
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  const item = page.locator('li').filter({ hasText: text }).first();
+  await item.getByRole('button', { name: 'Delete' }).click();
+  await item.getByRole('group', { name: 'Delete this comment?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText(text)).toHaveCount(0);
+});
+
+test('delete account removes the session and saved data', async ({ page }, info) => {
+  const name = player(info);
+  await signIn(page, name, '/game/elden-ring');
+  await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await expect(page.getByRole('button', { name: 'On your wishlist' })).toBeVisible();
+  await page.getByRole('button', { name: `Account: ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await dialog.getByRole('button', { name: 'Delete my account' }).click();
+  await expect(page.getByText('Your account is deleted')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  // Signing in again with the same name makes a new, empty account.
+  await signIn(page, name, '/wishlist');
+  await expect(page.getByRole('heading', { name: 'Your wishlist is empty' })).toBeVisible();
+});
+
+test('privacy page explains data and deletion', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.site-foot').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('heading', { name: 'Privacy Policy', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible();
+});
+
+test('an Epic exclusive has its own page, chart and price', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Search games' }).fill('alan wake');
+  await page.getByRole('option', { name: /Alan Wake 2/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Alan Wake 2' })).toBeVisible();
+  await expect(page.getByText('Epic Games Store price history')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Epic Games Store price since .*: lowest ₹824/ })).toBeVisible();
+  await expect(page.locator('.offer').filter({ hasText: 'Steam' })).toContainText('Not sold here');
+  await expect(page.locator('.offer.best')).toContainText('sale ends in');
+});
+
+test('every store is compared on one page', async ({ page }) => {
+  await page.goto('/game/cyberpunk-2077');
+  const offers = page.locator('.offer:not(.missing)');
+  await expect(offers).toHaveCount(3);
+  await expect(offers.first()).toContainText('Epic Games Store');
+  await expect(page.getByText('Buying on Epic Games Store instead of Steam saves about ₹2,037 today.')).toBeVisible();
+  await page.goto('/game/elden-ring');
+  await expect(page.locator('.offer').filter({ hasText: 'Microsoft Store' })).toContainText('PC version');
+  await page.goto('/deals?store=microsoft');
+  await expect(page.getByRole('link', { name: 'Elden Ring' })).toBeVisible();
+});
+
+test('Epic prices are accepted only with the ingest secret', async ({ request }, info) => {
+  // Terraria is seeded but unpriced in the fixtures, so no other test depends on its prices.
+  const offer = { id: 'x', title: 'Terraria', slug: 'terraria', image: null, developer: null, price: 19900, base: 39900, endsAt: null };
+  const newTitle = `A Brand New Epic Game ${info.project.name}`;
+  expect((await request.post('/api/ingest/epic', { data: { offers: [offer] } })).status()).toBe(401);
+  expect((await request.post('/api/ingest/epic', { data: { offers: [offer] }, headers: { Authorization: 'Bearer wrong' } })).status()).toBe(401);
+
+  const ok = await request.post('/api/ingest/epic', {
+    data: { offers: [offer, { ...offer, id: 'y', title: newTitle, slug: 'brand-new' }] },
+    headers: { Authorization: 'Bearer test-ingest-secret' },
+  });
+  expect(await ok.json()).toEqual({ received: 2, priced: 2, matched: 1, created: 1 });
+  const catalog = await (await request.get('/api/catalog?fresh=1')).json();
+  const terraria = catalog.games.find((g: { slug: string }) => g.slug === 'terraria');
+  expect(terraria.offers.map((o: { store: string }) => o.store)).toEqual(['epic']);
+  expect(catalog.games.find((g: { title: string }) => g.title === newTitle)).toMatchObject({ homeStore: 'epic' });
+});
+
+test('signing in needs the consent box ticked', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to GamingINR' });
+  const go = dialog.getByRole('button', { name: 'Continue with Google' });
+  await expect(go).toBeDisabled();
+  await expect(dialog.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+  await dialog.getByLabel(/18 or older and I agree/).check();
+  await expect(go).toBeEnabled();
+  await go.click();
+  // Locally there are no Google credentials, so this lands as the test player.
+  await expect(page.getByRole('button', { name: 'Account: Dev player' })).toBeVisible();
+
+  // Skipping the box by going to the sign-in address directly is refused.
+  await page.goto('/api/auth/google?next=/');
+  await expect(page).toHaveURL(/signin=consent/);
+});
+
+test('updated terms must be agreed before saving', async ({ page }, info) => {
+  const name = player(info);
+  await page.goto(`/api/auth/dev?name=${encodeURIComponent(name)}&consent=0&next=/game/hades`);
+  const banner = page.getByRole('region', { name: 'Updated terms' });
+  await expect(banner).toBeVisible();
+  await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await expect(page.getByText('Agree to the updated terms')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add to wishlist' })).toBeVisible();
+
+  await banner.getByRole('button', { name: 'I agree' }).click();
+  await expect(banner).toBeHidden();
+  await page.getByRole('button', { name: 'Add to wishlist' }).click();
+  await expect(page.getByRole('button', { name: 'On your wishlist' })).toBeVisible();
+});
+
+test('cookie notice appears once and links to the policy', async ({ page }) => {
+  await page.goto('/');
+  const notice = page.getByRole('region', { name: 'Cookie notice' });
+  await expect(notice).toContainText('only essential cookies');
+  await notice.getByRole('link', { name: 'Cookie policy' }).click();
+  await expect(page.getByRole('heading', { name: 'Cookie Policy', level: 1 })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'sid', exact: true })).toBeVisible();
+  await notice.getByRole('button', { name: 'Got it' }).click();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Cookie notice' })).toHaveCount(0);
+});
+
+test('policies are reachable and name a contact', async ({ page }) => {
+  for (const [path, title] of [['/terms', 'Terms of Service'], ['/privacy', 'Privacy Policy'], ['/cookies', 'Cookie Policy']]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(page.locator('main a[href^="mailto:"]').first()).toHaveAttribute('href', 'mailto:rakshitkumar.dev@gmail.com');
+  }
+  await page.goto('/terms');
+  await expect(page.getByText('GamingINR is free. There is no subscription')).toBeVisible();
+  await expect(page.locator('.site-foot')).toContainText('No fees, no commissions');
+});
+
+test('download my data has no email and the right profile', async ({ page }, info) => {
+  const name = player(info);
+  await signIn(page, name);
+  const res = await page.request.get('/api/me/export');
+  expect(res.headers()['content-disposition']).toContain('gaminginr-my-data.json');
+  const data = await res.json();
+  expect(data.profile.name).toBe(name);
+  expect(data.profile.terms_version).toBe(1);
+  expect(JSON.stringify(data)).not.toContain('@');
+});
+
+test('three reports hide a fake review', async ({ baseURL }, info) => {
+  const as = async (name: string) => {
+    const ctx = await playwrightRequest.newContext({ baseURL });
+    await ctx.get(`/api/auth/dev?name=${encodeURIComponent(`${name} ${info.project.name}`)}&next=/`);
+    return ctx;
+  };
+  const author = await as('Shill');
+  const posted = await author.post('/api/games/terraria/reviews', {
+    data: { recommended: true, hours: 1, text: `Best game ever, buy it now!!! (${info.project.name})`, honest: true },
+  });
+  expect(posted.ok()).toBe(true);
+  const id = (await posted.json()).find((r: { text: string }) => r.text.includes(info.project.name)).id;
+
+  expect((await author.post('/api/reports', { data: { kind: 'review', id, reason: 'fake' } })).status()).toBe(400); // not your own
+  for (const n of ['Reporter A', 'Reporter B', 'Reporter C']) {
+    const ctx = await as(n);
+    expect((await ctx.post('/api/reports', { data: { kind: 'review', id, reason: 'fake' } })).ok()).toBe(true);
+  }
+  const list = await (await author.get('/api/games/terraria/reviews')).json();
+  expect(list.find((r: { id: number }) => r.id === id)).toBeUndefined();
+});
+
+test('the API refuses an unconfirmed review', async ({ baseURL }, info) => {
+  const ctx = await playwrightRequest.newContext({ baseURL });
+  await ctx.get(`/api/auth/dev?name=${encodeURIComponent(player(info))}&next=/`);
+  const res = await ctx.post('/api/games/celeste/reviews', { data: { recommended: true, text: 'Long enough review text here.' } });
+  expect(res.status()).toBe(400);
+  expect((await res.json()).error).toContain('honest opinion');
+});

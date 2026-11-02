@@ -1,0 +1,23 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Build and design tooling
+dist/
+.taste-skill/
+.dev.vars
+.wrangler/
+.ingest-secret.local
+.impeccable/hook.cache.json
+test-results/
+
+# Never commit secrets
+*.local
+.env*
+client_secret*.json
+.DS_Store
