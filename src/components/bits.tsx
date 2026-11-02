@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { actions, getSaved, requireSignIn, useSaved } from '../lib/store';
@@ -16,11 +16,11 @@ export function FadeImg({ src, eager = false, width = 460, height = 215 }: { src
 }
 
 function FadeImgInner({ src, eager, width, height }: { src: string; eager: boolean; width: number; height: number }) {
-  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'loaded' | 'cached' | 'failed'>('loading');
   const ref = useRef<HTMLImageElement>(null);
-  // Already in the browser cache: the load event may have fired before React listened.
-  useEffect(() => {
-    if (ref.current?.complete && ref.current.naturalWidth > 0) setState('loaded');
+  // Already in the browser cache: show it before the first paint, without fading, so revisits don't blink.
+  useLayoutEffect(() => {
+    if (ref.current?.complete && ref.current.naturalWidth > 0) setState('cached');
   }, []);
   if (state === 'failed') return null;
   return (
@@ -34,7 +34,7 @@ function FadeImgInner({ src, eager, width, height }: { src: string; eager: boole
         decoding="async"
         width={width}
         height={height}
-        data-loaded={state === 'loaded'}
+        data-loaded={state === 'loading' ? 'false' : state === 'cached' ? 'cached' : 'true'}
         onLoad={() => setState('loaded')}
         onError={() => setState('failed')}
       />
@@ -144,14 +144,14 @@ export function RollingText({ text }: { text: string }) {
   );
 }
 
-/** Children rise in one after another as the block enters the screen. */
+/** Children settle into place one after another. They stay visible throughout: fading them in read as flicker. */
 export const stagger = {
   hidden: {},
   show: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
 };
 export const rise = {
-  hidden: { opacity: 0, y: 18 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } },
+  hidden: { y: 10 },
+  show: { y: 0, transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] } },
 };
 
 export function FreeAlertSwitch({ label = 'Alert me to every free game' }: { label?: string }) {

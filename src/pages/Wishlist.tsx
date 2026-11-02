@@ -80,7 +80,6 @@ function WishlistBody({ data }: { data: CatalogData }) {
       <div className="title-row">
         <div>
           <h1>Wishlist</h1>
-          <p>Set the price you would pay. When any store reaches it, the game moves to “At your price” and shows up in Alerts.</p>
         </div>
       </div>
 
@@ -112,7 +111,6 @@ function WishlistBody({ data }: { data: CatalogData }) {
           <section className="card span4" aria-labelledby="start-h">
             <div className="card-head">
               <h2 id="start-h">{data.deals.some((d) => d.pct > 0) ? 'Big games on sale now' : 'Big games to watch'}</h2>
-              <span className="faint small">Tap a heart to start tracking</span>
             </div>
             <ul className="rows">
               {[...data.deals]

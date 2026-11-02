@@ -13,7 +13,7 @@ export default function Cookies() {
       <div className="title-row">
         <div>
           <h1>Cookie Policy</h1>
-          <p>Every cookie and stored item on GamingINR. Effective {TERMS_EFFECTIVE}.</p>
+          <p>Effective {TERMS_EFFECTIVE}</p>
         </div>
       </div>
       <div className="grid6">

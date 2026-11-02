@@ -7,9 +7,7 @@ export default function Privacy() {
       <div className="title-row">
         <div>
           <h1>Privacy Policy</h1>
-          <p>
-            What GamingINR keeps about you, why, and how to see or remove it. Effective {TERMS_EFFECTIVE}.
-          </p>
+          <p>Effective {TERMS_EFFECTIVE}</p>
         </div>
       </div>
       <div className="grid6">

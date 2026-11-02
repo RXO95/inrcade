@@ -106,7 +106,7 @@ test('a bad target price shows how to fix it', async ({ page }, info) => {
   await signIn(page, player(info), '/game/hades');
   await page.getByLabel('Tell me when it costs').fill('cheap');
   await page.getByRole('button', { name: 'Set alert' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Enter a price in rupees' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Enter a whole number' })).toBeVisible();
 });
 
 test('post a review, then edit it', async ({ page }, info) => {

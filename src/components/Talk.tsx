@@ -4,7 +4,7 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { LIMITS, type Comment, type Review, type User } from '../../shared/types';
 import { api } from '../lib/api';
 import { requireSignIn, useSaved } from '../lib/store';
-import { fmtDate, plural } from '../lib/format';
+import { fmtDate } from '../lib/format';
 import { toast } from './Toasts';
 import { SignInButton } from './Shell';
 import { ConfirmButton, ReportButton } from './bits';
@@ -141,7 +141,6 @@ export function Reviews({ slug, title }: { slug: string; title: string }) {
       <section className="card span4" aria-labelledby="rev-h">
         <div className="card-head">
           <h2 id="rev-h">Player reviews</h2>
-          <span className="faint small">{plural(list.length, 'review')}</span>
         </div>
         {!reviews.list ? (
           <Loading error={reviews.error} />
@@ -157,7 +156,7 @@ export function Reviews({ slug, title }: { slug: string; title: string }) {
         ) : (
           <div className="empty" style={{ paddingTop: 0 }}>
             <h3>No reviews of {title} yet</h3>
-            <p>Played it? Say whether it's worth the price in rupees. Your review is the first one here.</p>
+            <p>Played it? Be the first to review it.</p>
           </div>
         )}
         <ul>
@@ -205,7 +204,7 @@ export function Reviews({ slug, title }: { slug: string; title: string }) {
         </div>
         {!user ? (
           <div className="empty" style={{ paddingTop: 0 }}>
-            <p>Sign in with Google to review {title}. Your Google first name shows on the review.</p>
+            <p>Sign in to review {title}.</p>
             <SignInButton label="Sign in to review" primary />
           </div>
         ) : (
@@ -384,7 +383,6 @@ export function Comments({ slug }: { slug: string }) {
     <section className="card" aria-labelledby="com-h">
       <div className="card-head">
         <h2 id="com-h">Discussion</h2>
-        <span className="faint small">Ask about editions, regional pricing or which store to buy from</span>
       </div>
       <CommentForm slug={slug} />
       {!comments.list ? (

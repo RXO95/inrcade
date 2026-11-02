@@ -57,7 +57,6 @@ function DealsBody({ data }: { data: CatalogData }) {
       <div className="title-row">
         <div>
           <h1>Deals</h1>
-          <p>The best price for each game across Steam, Epic, GOG and Microsoft Store, in rupees. Discounts are against the game’s regular price.</p>
         </div>
       </div>
 

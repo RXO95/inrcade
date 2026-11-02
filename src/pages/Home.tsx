@@ -184,8 +184,8 @@ export function UpdatedNote({ data }: { data: CatalogData }) {
         </>
       )}
       {at ? `Prices checked ${at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. ` : ''}
-      Steam, Epic and Microsoft Store prices are in rupees. GOG charges Indian buyers in US dollars; we show it in rupees at
-      {data.usdInr ? ` ₹${data.usdInr.toFixed(2)} per dollar` : ' the day’s rate'}, marked ≈.
+      GOG charges in US dollars; prices marked ≈ are converted at
+      {data.usdInr ? ` ₹${data.usdInr.toFixed(2)} per dollar` : ' the day’s rate'}.
     </p>
   );
 }

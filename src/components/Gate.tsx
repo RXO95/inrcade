@@ -19,7 +19,6 @@ export function CatalogGate({ title, children }: { title: string; children: (dat
       <div className="title-row">
         <div>
           <h1>{title}</h1>
-          <p>{cat.status === 'loading' ? 'Loading today’s prices…' : 'Prices did not load.'}</p>
         </div>
       </div>
       {cat.status === 'loading' ? (

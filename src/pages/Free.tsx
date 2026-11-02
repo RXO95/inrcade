@@ -22,9 +22,8 @@ function FreeBody({ data }: { data: CatalogData }) {
             {live.length > 0 ? (
               <>
                 <span className="finding">
-                  {live.length} to keep right now{worth > 0 ? `, worth ${inr(worth)} together at Indian store prices` : ''}.
-                </span>{' '}
-                Claim before the timer runs out and they stay in your library.
+                  {live.length} to keep right now{worth > 0 ? `, worth ${inr(worth)}` : ''}.
+                </span>
               </>
             ) : (
               'Nothing free to keep at the moment.'
@@ -89,7 +88,6 @@ function FreeBody({ data }: { data: CatalogData }) {
         <motion.section className="card span6" variants={rise} aria-labelledby="next-h">
           <div className="card-head">
             <h2 id="next-h">Coming next</h2>
-            <span className="faint small">Announced by the store</span>
           </div>
           {upcoming.length === 0 ? (
             <p className="muted">No upcoming giveaways announced yet.</p>

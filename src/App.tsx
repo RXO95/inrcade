@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import Shell from './components/Shell';
 import { toast, Toasts } from './components/Toasts';
 import Home from './pages/Home';
@@ -45,14 +45,8 @@ export default function App() {
 
   return (
     <Shell>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={location.pathname}
-          className="page"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] } }}
-          exit={{ opacity: 0, transition: { duration: 0.1 } }}
-        >
+      {/* No fade between pages: fading the whole screen out and back in reads as a flicker. */}
+      <motion.div key={location.pathname} className="page" initial={{ y: 6 }} animate={{ y: 0 }} transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}>
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/deals" element={<Deals />} />
@@ -66,8 +60,7 @@ export default function App() {
             <Route path="/moderation" element={<Moderation />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
       <Toasts />
     </Shell>
   );

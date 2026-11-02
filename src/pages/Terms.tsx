@@ -7,7 +7,7 @@ export default function Terms() {
       <div className="title-row">
         <div>
           <h1>Terms of Service</h1>
-          <p>The rules for using GamingINR. Effective {TERMS_EFFECTIVE}.</p>
+          <p>Effective {TERMS_EFFECTIVE}</p>
         </div>
       </div>
       <div className="grid6">

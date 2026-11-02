@@ -79,7 +79,7 @@ function AlertCard({ slug, best, seen }: { slug: string; best: number; seen: Pri
     e.preventDefault();
     const n = Math.round(Number(value.replace(/[₹,\s]/g, '')));
     if (!Number.isFinite(n) || n <= 0) {
-      setError('Enter a price in rupees, like 999.');
+      setError('Enter a whole number, like 999.');
       return;
     }
     setError('');
@@ -287,7 +287,6 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
           <motion.section className="card span4 card-fill" variants={rise} aria-labelledby="buy-h">
             <div className="card-head">
               <h2 id="buy-h">Where to buy</h2>
-              <span className="faint small">Cheapest first · bar shows the saving</span>
             </div>
             <ul className="offers">
               {game.offers.map((o, i) => {

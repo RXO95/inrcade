@@ -356,7 +356,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <NavItem to="/alerts" icon={<Bell size={17} />} label="Alerts" count={unread.length} hovered={hovered} setHovered={setHovered} />
         </nav>
         <p className="sidebar-foot">
-          Free to use, no fees. Prices are each store’s own, in Indian rupees.{' '}
+          Free to use, no fees.{' '}
           <Link to="/terms" style={{ textDecoration: 'underline' }}>
             Terms
           </Link>{' '}

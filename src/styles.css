@@ -178,6 +178,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .sk-tile { aspect-ratio: 460 / 215; border-radius: 16px; }
 img[data-loaded="false"] { opacity: 0; }
 img[data-loaded="true"] { opacity: 1; transition: opacity 0.35s var(--ease-out); }
+img[data-loaded="cached"] { opacity: 1; }
 
 /* ---------- search ---------- */
 .search { position: relative; width: min(520px, 100%); }
