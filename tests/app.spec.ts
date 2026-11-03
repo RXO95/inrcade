@@ -228,6 +228,25 @@ test('the API refuses writes without a session or from another site', async ({ r
   expect(refresh.status()).toBe(404);
 });
 
+test('pages and API answers carry security headers', async ({ request }) => {
+  for (const path of ['/', '/deals', '/game/hades', '/api/catalog']) {
+    const h = (await request.get(path)).headers();
+    expect(h['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(h['content-security-policy'], path).toContain("script-src 'self'");
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['x-frame-options'], path).toBe('DENY');
+  }
+});
+
+test('sign-in only ever returns to a page on this site', async ({ request }) => {
+  for (const next of ['/\\evil.example', '//evil.example', 'https://evil.example', '/\r\nevil']) {
+    const res = await request.get(`/api/auth/dev?name=Redirect&next=${encodeURIComponent(next)}`, { maxRedirects: 0 });
+    expect(res.headers().location, next).toBe('/');
+  }
+  const ok = await request.get(`/api/auth/dev?name=Redirect&next=${encodeURIComponent('/deals?sort=price')}`, { maxRedirects: 0 });
+  expect(ok.headers().location).toBe('/deals?sort=price');
+});
+
 test('unknown pages explain what to do', async ({ page }) => {
   await page.goto('/game/not-a-game');
   await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();

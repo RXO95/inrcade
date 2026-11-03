@@ -12,6 +12,8 @@ export interface Env {
   INGEST_SECRET?: string;
   /** Comma-separated Google account IDs who can review reported posts (wrangler secret put MODERATORS). */
   MODERATORS?: string;
+  /** Cloudflare Web Analytics site token (public). Unset: no visit counting. */
+  ANALYTICS_TOKEN?: string;
 }
 
 export class HttpError extends Error {
@@ -88,5 +90,6 @@ export async function sha256b64url(text: string) {
 
 /** Same-site path to return to after sign-in; anything else falls back to the home page. */
 export function safeNext(next: string | null) {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  // Browsers read "/\evil.com" as "//evil.com", another site; refuse backslashes and control characters too.
+  return next && next.startsWith('/') && !next.startsWith('//') && !/[\\\x00-\x1f]/.test(next) ? next : '/';
 }

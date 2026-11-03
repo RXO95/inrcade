@@ -21,7 +21,8 @@ export default function Privacy() {
 
             <h2>Browsing without an account</h2>
             <p>
-              You can see prices, history, giveaways, reviews and comments without signing in. We don’t ask who you are, set no tracking cookies, and run no ads or analytics.
+              You can see prices, history, giveaways, reviews and comments without signing in. We don’t ask who you are, set no tracking cookies, and run no ads. We count visits with Cloudflare Web Analytics, which uses no cookies and doesn’t
+              identify you: it records which page was opened, the site you came from, and your country, browser and device type, and shows us only totals.
             </p>
 
             <h2>What we collect when you sign in, and why</h2>
@@ -44,7 +45,7 @@ export default function Privacy() {
             <ul>
               <li>
                 <strong>Cloudflare</strong> hosts the site and its database. Like any web host it sees your IP address while serving a page, and keeps request logs for a few days to
-                fix problems.
+                fix problems. It also counts visits for us, without cookies (above).
               </li>
               <li>
                 <strong>Google</strong> handles sign-in.
@@ -94,7 +95,7 @@ export default function Privacy() {
         <aside className="card span2" aria-labelledby="short-h" style={{ alignSelf: 'start' }}>
           <h2 id="short-h">In short</h2>
           <ul className="prose" style={{ marginTop: 14 }}>
-            <li>Browse without an account; no tracking, ads or analytics.</li>
+            <li>Browse without an account; no tracking cookies or ads. Visits are counted anonymously.</li>
             <li>Signing in shares your Google first name and picture. Not your email.</li>
             <li>One cookie keeps you signed in.</li>
             <li>Download or delete everything from the menu under your picture.</li>

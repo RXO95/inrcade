@@ -22,7 +22,8 @@ export default function Cookies() {
             <h2>Only what the site needs to work</h2>
             <p>
               INRcade sets no advertising, analytics, tracking or social media cookies, and no third party sets cookies through our pages. Everything below is essential, so
-              there’s nothing to accept or reject. If you block cookies, browsing still works; only signing in won’t.
+              there’s nothing to accept or reject. If you block cookies, browsing still works; only signing in won’t. We count visits with Cloudflare Web Analytics, which sets no cookies; see
+              our <Link to="/privacy">Privacy Policy</Link>.
             </p>
           </div>
           <div className="table-wrap">
@@ -65,7 +66,7 @@ export default function Cookies() {
           <h2 id="cookie-short-h">In short</h2>
           <ul className="prose" style={{ marginTop: 14 }}>
             <li>Two essential cookies, both for signing in.</li>
-            <li>No ads, analytics or tracking.</li>
+            <li>No ad, analytics or tracking cookies.</li>
             <li>Browsing works with cookies blocked.</li>
           </ul>
         </aside>

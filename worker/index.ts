@@ -5,6 +5,7 @@ import { ingestEpic } from './ingest';
 import { gamePage, robots, sitemap } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
+import { secure } from './secure';
 
 type Handler = (req: Request, env: Env, params: string[]) => Promise<Response>;
 
@@ -65,27 +66,31 @@ async function handleApi(req: Request, env: Env) {
   throw new HttpError(pathMatched ? 405 : 404, pathMatched ? 'Method not allowed.' : 'No such API route.');
 }
 
+async function route(req: Request, env: Env): Promise<Response> {
+  const { pathname, search, hostname, protocol } = new URL(req.url);
+  // One address over HTTPS: http://, www and the old workers.dev address send visitors (and search engines) to APP_URL.
+  // Only page loads move; local development (an http APP_URL) never redirects.
+  const app = new URL(env.APP_URL);
+  if (app.protocol === 'https:' && (hostname !== app.hostname || protocol !== 'https:') && (req.method === 'GET' || req.method === 'HEAD')) {
+    return Response.redirect(new URL(pathname + search, app).toString(), 301);
+  }
+  const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
+  if (game && req.method === 'GET') return gamePage(req, env, game[1]);
+  if (pathname === '/sitemap.xml') return sitemap(env);
+  if (pathname === '/robots.txt') return robots(env);
+  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+  try {
+    return await handleApi(req, env);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, { status: e.status });
+    console.error(e);
+    return json({ error: 'Something went wrong on our side. Try again in a minute.' }, { status: 500 });
+  }
+}
+
 export default {
   async fetch(req, env) {
-    const { pathname, search, hostname } = new URL(req.url);
-    // One address: www and the old workers.dev address send visitors (and search engines) to APP_URL.
-    // Only page loads move; local development (an http APP_URL) never redirects.
-    const app = new URL(env.APP_URL);
-    if (app.protocol === 'https:' && hostname !== app.hostname && (req.method === 'GET' || req.method === 'HEAD')) {
-      return Response.redirect(new URL(pathname + search, app).toString(), 301);
-    }
-    const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
-    if (game && req.method === 'GET') return gamePage(req, env, game[1]);
-    if (pathname === '/sitemap.xml') return sitemap(env);
-    if (pathname === '/robots.txt') return robots(env);
-    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    try {
-      return await handleApi(req, env);
-    } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, { status: e.status });
-      console.error(e);
-      return json({ error: 'Something went wrong on our side. Try again in a minute.' }, { status: 500 });
-    }
+    return secure(await route(req, env), env);
   },
 
   async scheduled(event, env, ctx) {

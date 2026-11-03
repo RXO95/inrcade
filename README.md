@@ -83,6 +83,10 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 
    **Moderation** then appears in your account menu. Everyone else gets a 404 there. Locally, "Dev player" is a moderator (`.dev.vars`).
 
+**Visit counts:** in the Cloudflare dashboard, open Analytics & Logs → Web Analytics → Add a site, enter the domain, and choose the manual JavaScript snippet. Copy the token from it into `ANALYTICS_TOKEN` under `vars` in `wrangler.jsonc` and deploy. The Worker adds Cloudflare's cookieless beacon to every page (`worker/secure.ts`); without a token there's no counting.
+
+Every response also gets security headers from `worker/secure.ts`: a Content Security Policy, HSTS, and protection against framing and MIME sniffing. A new script, font or API host has to be added to that policy, or browsers will block it.
+
 Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
 
 Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
