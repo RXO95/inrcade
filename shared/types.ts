@@ -77,6 +77,7 @@ export interface Me {
   freeAlerts: boolean;
   readAlerts: string[];
   moderator: boolean; // can review reported posts at /moderation
+  votes: string[]; // games this player upvoted whose vote still counts (Paisa Vasool)
 }
 
 export interface Review {
@@ -132,6 +133,16 @@ export interface SteamImport {
   later: number; // past this import's limit; importing again adds them
   games: Game[]; // the newly tracked games, for the catalogue
   me: Me;
+}
+
+/** Paisa Vasool: upvotes per game over the last 24 hours, counting only deals that are still on. */
+export interface VoteCounts {
+  counts: Record<string, number>;
+}
+
+/** The answer to an upvote: fresh counts, and the games this player's votes count for. */
+export interface VoteState extends VoteCounts {
+  mine: string[];
 }
 
 export const LIMITS = {

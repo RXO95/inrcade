@@ -1,6 +1,6 @@
 import { TAG_NAMES } from '../shared/genres';
 import { parseSteamProfile, PROFILE_HELP } from '../shared/steam';
-import { LIMITS, type Catalog, type Comment, type Me, type PricePoint, type Review, type SteamImport } from '../shared/types';
+import { LIMITS, type Catalog, type Comment, type Me, type PricePoint, type Review, type SteamImport, type VoteState } from '../shared/types';
 import { REPORTS_TO_HIDE } from '../shared/policy';
 import { currentUser, recordConsent, requireUser } from './auth';
 import { normalizeTitle, steamDetails, steamItems, steamPrices, steamSearch, steamVanityId, steamWishlist, type SteamItem } from './fetchers/sources';
@@ -135,18 +135,20 @@ export async function me(req: Request, env: Env) {
 async function meBody(req: Request, env: Env): Promise<Me> {
   const session = await currentUser(req, env);
   const user = session ? { id: session.id, name: session.name, avatar: session.avatar } : null;
-  const body: Me = { user, termsVersion: session?.termsVersion ?? null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: isModerator(env, session?.sub) };
+  const body: Me = { user, termsVersion: session?.termsVersion ?? null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: isModerator(env, session?.sub), votes: [] };
   if (!user) return body;
-  const [wish, prefs, reads] = await env.DB.batch([
+  const [wish, prefs, reads, votes] = await env.DB.batch([
     env.DB.prepare('SELECT game_slug, target, alerts, added_at FROM wishlist WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT free_alerts FROM users WHERE id = ?').bind(user.id),
     env.DB.prepare('SELECT alert_id FROM alert_reads WHERE user_id = ? ORDER BY rowid DESC LIMIT 500').bind(user.id),
+    myVotes(env, user.id),
   ]);
   for (const w of wish.results as { game_slug: string; target: number | null; alerts: number; added_at: string }[]) {
     body.wishlist[w.game_slug] = { target: w.target, alerts: !!w.alerts, addedAt: w.added_at.replace(' ', 'T') + 'Z' };
   }
   body.freeAlerts = !!(prefs.results[0] as { free_alerts: number } | undefined)?.free_alerts;
   body.readAlerts = (reads.results as { alert_id: string }[]).map((r) => r.alert_id);
+  body.votes = (votes.results as { slug: string }[]).map((r) => r.slug);
   return body;
 }
 
@@ -288,6 +290,76 @@ export async function postComment(req: Request, env: Env, slug: string) {
   if ((recent?.n ?? 0) >= 10) throw new HttpError(429, 'You are commenting very fast. Wait a few minutes and try again.');
   await env.DB.prepare('INSERT INTO comments (game_slug, user_id, parent_id, text) VALUES (?, ?, ?, ?)').bind(slug, user.id, b.parentId ?? null, text).run();
   return listComments(env, slug);
+}
+
+// ---------- upvotes (Paisa Vasool) ----------
+
+const VOTES_PER_HOUR = 60;
+
+/** The best live price (as the catalogue shows it) for the game in `col`. */
+const bestPrice = (col: string) =>
+  `(SELECT MIN(o.price) FROM offers o WHERE o.game_slug = ${col} AND (o.store != 'epic' OR o.updated_at > datetime('now', '-10 days')))`;
+
+/**
+ * A vote counts for 24 hours, and only while the deal lasts: once the best price is more than 5% above what it was
+ * when the player voted (the sale ended), it stops counting. The 5% lets GOG's dollar prices move with the exchange rate.
+ */
+const COUNTS = `v.voted_at > datetime('now', '-1 day') AND ${bestPrice('v.game_slug')} * 100 <= v.price * 105`;
+
+const countsQuery = (env: Env) =>
+  env.DB.prepare(`SELECT v.game_slug AS slug, COUNT(*) AS n FROM votes v WHERE ${COUNTS} GROUP BY v.game_slug ORDER BY n DESC LIMIT 500`);
+const myVotes = (env: Env, userId: number) => env.DB.prepare(`SELECT v.game_slug AS slug FROM votes v WHERE v.user_id = ? AND ${COUNTS}`).bind(userId);
+const countsOf = (rows: { slug: string; n: number }[]) => Object.fromEntries(rows.map((r) => [r.slug, r.n]));
+
+/** Every visitor asks for the counts, so Cloudflare's edge keeps them for 30 seconds; a vote clears its own location's copy. */
+const votesCache = (env: Env) => ({ cache: (caches as unknown as { default: Cache }).default, key: new Request(new URL('/api/votes', env.APP_URL)) });
+
+export async function votes(env: Env) {
+  const { cache, key } = votesCache(env);
+  const hit = await cache.match(key);
+  if (hit) return json(await hit.json()); // browsers don't keep it, so a voter's reload shows their own vote
+  const body = { counts: countsOf((await countsQuery(env).all<{ slug: string; n: number }>()).results) };
+  await cache.put(key, json(body, { headers: { 'Cache-Control': 'public, max-age=30' } }));
+  return json(body);
+}
+
+async function voteState(env: Env, userId: number) {
+  const [counts, mine] = await env.DB.batch<{ slug: string; n: number }>([countsQuery(env), myVotes(env, userId)]);
+  await votesCache(env).cache.delete(votesCache(env).key);
+  const body: VoteState = { counts: countsOf(counts.results), mine: mine.results.map((r) => r.slug) };
+  return json(body);
+}
+
+/** Upvote a game's deal. Voting again (after the old vote stopped counting) starts its 24 hours over at today's price. */
+export async function upvote(req: Request, env: Env, slug: string) {
+  assertSameOrigin(req, env);
+  const user = await requireUser(req, env);
+  const [best, recent] = await env.DB.batch<{ v: number | null }>([
+    env.DB.prepare(`SELECT ${bestPrice('?1')} AS v`).bind(slug),
+    env.DB.prepare(`SELECT COUNT(*) AS v FROM votes WHERE user_id = ? AND voted_at > datetime('now', '-1 hour')`).bind(user.id),
+  ]);
+  const price = best.results[0]?.v;
+  if (price == null) throw new HttpError(404, 'We have no price for that game to vote on.');
+  if ((recent.results[0]?.v ?? 0) >= VOTES_PER_HOUR) throw new HttpError(429, 'You’ve upvoted a lot in the last hour. Try again a bit later.');
+  await env.DB.prepare(
+    `INSERT INTO votes (user_id, game_slug, price) VALUES (?, ?, ?)
+     ON CONFLICT (user_id, game_slug) DO UPDATE SET price = excluded.price, voted_at = datetime('now')`,
+  )
+    .bind(user.id, slug, price)
+    .run();
+  return voteState(env, user.id);
+}
+
+export async function unvote(req: Request, env: Env, slug: string) {
+  assertSameOrigin(req, env);
+  const user = await requireUser(req, env);
+  await env.DB.prepare('DELETE FROM votes WHERE user_id = ? AND game_slug = ?').bind(user.id, slug).run();
+  return voteState(env, user.id);
+}
+
+/** Votes older than 30 days count for nothing; the fetcher's discovery run clears them out. */
+export async function pruneVotes(env: Env) {
+  await env.DB.prepare(`DELETE FROM votes WHERE voted_at < datetime('now', '-30 days')`).run();
 }
 
 // ---------- tracking any Steam game ----------
@@ -532,6 +604,7 @@ export async function deleteAccount(req: Request, env: Env) {
     env.DB.prepare(`DELETE FROM comments WHERE user_id = ? AND text != ''`).bind(user.id),
     env.DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM wishlist WHERE user_id = ?').bind(user.id),
+    env.DB.prepare('DELETE FROM votes WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM alert_reads WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM reports WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
@@ -558,7 +631,7 @@ export async function consent(req: Request, env: Env) {
 export async function exportMine(req: Request, env: Env) {
   const user = await currentUser(req, env);
   if (!user) throw new HttpError(401, 'Sign in to do that.');
-  const [profile, wishlist, reviews, comments, reports, reads, added] = await env.DB.batch([
+  const [profile, wishlist, reviews, comments, reports, reads, added, upvotes] = await env.DB.batch([
     env.DB.prepare('SELECT name, avatar, google_sub AS googleAccountId, free_alerts, terms_version, consented_at, created_at FROM users WHERE id = ?').bind(user.id),
     env.DB.prepare('SELECT game_slug, target, alerts, added_at FROM wishlist WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT game_slug, recommended, hours, text, created_at FROM reviews WHERE user_id = ?').bind(user.id),
@@ -566,6 +639,7 @@ export async function exportMine(req: Request, env: Env) {
     env.DB.prepare('SELECT kind, target_id, reason, created_at FROM reports WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT alert_id FROM alert_reads WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT slug, title, added_at FROM games WHERE added_by = ?').bind(user.id),
+    env.DB.prepare('SELECT game_slug, price, voted_at FROM votes WHERE user_id = ?').bind(user.id),
   ]);
   const body = {
     exportedAt: new Date().toISOString(),
@@ -576,6 +650,7 @@ export async function exportMine(req: Request, env: Env) {
     reports: reports.results,
     readAlerts: reads.results,
     gamesYouAdded: added.results,
+    upvotes: upvotes.results,
   };
   return new Response(JSON.stringify(body, null, 2), {
     headers: {

@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
+import { ArrowBigUp } from 'lucide-react';
 import { splitGiveaways, STORES, type CatalogData, type Deal } from '../lib/catalog';
 import { inr, plural, priceLabel } from '../lib/format';
 import { useSaved } from '../lib/store';
+import { useVotes, vasoolDeals } from '../lib/votes';
 import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, rise, stagger } from '../components/bits';
 import { DealRow } from '../components/DealRow';
@@ -37,6 +39,45 @@ function MiniList({ title, deals, empty, wide = false }: { title: string; deals:
             </li>
           ))}
         </ul>
+      )}
+    </motion.section>
+  );
+}
+
+/** The top of Paisa Vasool: the most upvoted deals of the last 24 hours. */
+function VasoolCard({ data }: { data: CatalogData }) {
+  const { counts, ready } = useVotes();
+  const top = vasoolDeals(data, counts).slice(0, 4);
+  return (
+    <motion.section className="card span3" variants={rise} aria-labelledby="vasool-h">
+      <div className="card-head">
+        <h2 id="vasool-h">Paisa Vasool today</h2>
+        <Link to="/paisa-vasool">See all</Link>
+      </div>
+      {!ready ? null : top.length === 0 ? (
+        <p className="muted">
+          No upvotes yet today. Tap the arrow next to a deal that’s worth the money, and the most upvoted show up here for everyone.
+        </p>
+      ) : (
+        <ol className="rows">
+          {top.map((d) => (
+            <li key={d.game.slug} className="row row-mini">
+              <Cover src={d.game.image} />
+              <div style={{ minWidth: 0 }}>
+                <Link to={`/game/${d.game.slug}`} className="row-link t">
+                  {d.game.title}
+                </Link>
+                <div className="sub">
+                  {priceLabel(d.best)} on {STORES[d.best.store].name}
+                </div>
+              </div>
+              <span className="num upvote-count" aria-label={plural(counts[d.game.slug] ?? 0, 'upvote')}>
+                <ArrowBigUp size={16} fill="currentColor" aria-hidden />
+                {counts[d.game.slug] ?? 0}
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
     </motion.section>
   );
@@ -162,9 +203,10 @@ function HomeBody({ data }: { data: CatalogData }) {
           )}
         </motion.section>
 
-        {/* The lowest-price list needs a month of history; until then "Under ₹500" takes the row. */}
-        {lows.length > 0 && <MiniList title="At their lowest recorded price" deals={lows} empty="" />}
-        <MiniList title="Under ₹500" deals={cheap} empty="Nothing under ₹500 today." wide={lows.length === 0} />
+        <VasoolCard data={data} />
+        <MiniList title="Under ₹500" deals={cheap} empty="Nothing under ₹500 today." />
+        {/* The lowest-price list needs a month of history; until then it stays off the page. */}
+        {lows.length > 0 && <MiniList title="At their lowest recorded price" deals={lows} empty="" wide />}
       </motion.div>
 
       <UpdatedNote data={data} />

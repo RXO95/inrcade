@@ -74,6 +74,16 @@ export async function genrePage(req: Request, env: Env, slug: string | null): Pr
   });
 }
 
+/** /paisa-vasool: its own title and description for search results and shared links. */
+export async function vasoolPage(req: Request, env: Env): Promise<Response> {
+  const shell = await env.ASSETS.fetch(new Request(new URL('/', req.url), req));
+  return withMeta(shell, env, {
+    title: 'Paisa Vasool: PC game deals players upvoted today',
+    desc: 'The PC game deals in India that players say are worth the money, ranked by upvotes from the last 24 hours. Prices in rupees across Steam, Epic Games, GOG and Microsoft Store.',
+    path: '/paisa-vasool',
+  });
+}
+
 /** Genres with enough priced games to be worth a page, for the sitemap. */
 async function listedGenres(env: Env) {
   const rows = (
@@ -82,7 +92,7 @@ async function listedGenres(env: Env) {
   return GENRES.filter((g) => rows.filter((r) => inGenre(r, g)).length >= GENRE_MIN_GAMES);
 }
 
-const PAGES = ['/', '/deals', '/free', '/genres', '/privacy', '/terms', '/cookies'];
+const PAGES = ['/', '/deals', '/paisa-vasool', '/free', '/genres', '/privacy', '/terms', '/cookies'];
 
 /** Every page search engines should know about, including each priced game. */
 export async function sitemap(env: Env): Promise<Response> {

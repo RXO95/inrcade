@@ -32,8 +32,8 @@ export default function Privacy() {
                 comment. We do not ask Google for your email address, contacts or anything else.
               </li>
               <li>
-                <strong>What you save:</strong> your wishlist, target prices, free-game alert setting, which alerts you’ve read, your reviews and comments, reports you make, and
-                Steam games you add. We use them only to run those features for you.
+                <strong>What you save:</strong> your wishlist, target prices, free-game alert setting, which alerts you’ve read, your reviews and comments, reports you make,
+                deals you upvote, and Steam games you add. We use them only to run those features for you. Upvotes show as a count on each game, never with your name.
               </li>
               <li>
                 <strong>Your consent:</strong> which version of these terms you agreed to, and when.
@@ -58,7 +58,7 @@ export default function Privacy() {
 
             <h2>How long we keep it</h2>
             <p>
-              As long as you have an account. Sign-in sessions end after 30 days. When you delete your account, everything above is deleted at once, except comments that other
+              As long as you have an account. Sign-in sessions end after 30 days, and upvotes are deleted 30 days after you make them. When you delete your account, everything above is deleted at once, except comments that other
               people replied to, which stay as “Comment deleted” with no name, so the replies still make sense.
             </p>
 

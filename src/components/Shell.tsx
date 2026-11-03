@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Download, Flag, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
+import { Bell, Download, Flag, Flame, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
 import type { SteamHit } from '../../shared/types';
 import { api } from '../lib/api';
 import { addGames, loadCatalog, splitGiveaways, STORES, useCatalog, type Deal, type Game } from '../lib/catalog';
@@ -351,6 +351,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <nav className="nav" onMouseLeave={() => setHovered(null)} onBlur={() => setHovered(null)}>
           <NavItem to="/" icon={<House size={17} />} label="Home" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/deals" icon={<Tag size={17} />} label="Deals" hovered={hovered} setHovered={setHovered} />
+          <NavItem to="/paisa-vasool" icon={<Flame size={17} />} label="Paisa Vasool" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/free" icon={<Gift size={17} />} label="Free games" count={liveFree} hovered={hovered} setHovered={setHovered} />
           <NavItem to="/genres" icon={<Shapes size={17} />} label="Genres" hovered={hovered} setHovered={setHovered} />
           <div className="nav-group">Yours</div>
@@ -412,6 +413,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {[
           { to: '/', icon: <House size={20} />, label: 'Home' },
           { to: '/deals', icon: <Tag size={20} />, label: 'Deals' },
+          { to: '/paisa-vasool', icon: <Flame size={20} />, label: 'Vasool' },
           { to: '/free', icon: <Gift size={20} />, label: 'Free' },
           { to: '/wishlist', icon: <Heart size={20} />, label: 'Wishlist' },
           { to: '/alerts', icon: <Bell size={20} />, label: 'Alerts', dot: unread.length > 0 },

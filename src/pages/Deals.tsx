@@ -8,7 +8,7 @@ import { discountPct, inr, steamVerdict } from '../lib/format';
 import { UpdatedNote } from './Home';
 
 type Filter = 'all' | 'sale' | 'lows' | 'gamepass';
-type Sort = 'pct' | 'price' | 'rating' | 'title';
+type Sort = 'pct' | 'ends' | 'price' | 'rating' | 'title';
 
 const FILTERS: { id: Filter; label: string; test: (d: Deal) => boolean }[] = [
   { id: 'all', label: 'All games', test: () => true },
@@ -19,10 +19,14 @@ const FILTERS: { id: Filter; label: string; test: (d: Deal) => boolean }[] = [
 
 export const SORTS: Record<Sort, { label: string; fn: (a: Deal, b: Deal) => number }> = {
   pct: { label: 'Biggest discount', fn: (a, b) => b.pct - a.pct || a.best.price - b.best.price },
+  ends: { label: 'Sale ending soonest', fn: (a, b) => endsAt(a) - endsAt(b) || b.pct - a.pct },
   price: { label: 'Lowest price', fn: (a, b) => a.best.price - b.best.price },
   rating: { label: 'Best rated', fn: (a, b) => score(b) - score(a) || b.pct - a.pct },
   title: { label: 'Name, A to Z', fn: (a, b) => a.game.title.localeCompare(b.game.title) },
 };
+
+/** When the best offer's discount ends; games with no end date (or no discount) sort last. */
+const endsAt = (d: Deal) => (d.pct > 0 && d.best.endsAt ? new Date(d.best.endsAt).getTime() : Infinity);
 
 /** Steam's share of positive reviews, for sorting; games with few reviews sort last. */
 const score = (d: Deal) => (d.game.rating && d.game.rating.up + d.game.rating.down >= 50 ? (steamVerdict(d.game.rating)?.pct ?? -1) : -1);

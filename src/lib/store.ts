@@ -1,10 +1,11 @@
 // The signed-in person and what they save, from /api/me. Changes show at once and roll back
 // if the server refuses them.
 import { useEffect, useSyncExternalStore } from 'react';
-import type { Me, WishItem } from '../../shared/types';
+import type { Me, VoteState, WishItem } from '../../shared/types';
 import { TERMS_VERSION } from '../../shared/policy';
 import { api, ApiError } from './api';
 import { toast } from '../components/Toasts';
+import { getCounts, setCounts } from './votes';
 
 export type { WishItem };
 
@@ -14,7 +15,7 @@ export interface Saved extends Me {
   signInReason: string | null;
 }
 
-let state: Saved = { status: 'loading', user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false, signInReason: null };
+let state: Saved = { status: 'loading', user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false, votes: [], signInReason: null };
 let started = false;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Saved>) => {
@@ -101,6 +102,26 @@ export const actions = {
     mutate({ wishlist }, () => api<Me>(`/api/wishlist/${slug}`, { method: 'PUT', body: {} }));
     return 'added';
   },
+  /** Upvotes the game's deal, or takes the upvote back. Counts change at once and roll back if the server refuses. */
+  toggleVote(slug: string): 'up' | 'down' | 'signin' {
+    if (!requireSignIn('Sign in to upvote deals that are worth the money.')) return 'signin';
+    const on = state.votes.includes(slug);
+    const before = { votes: state.votes, counts: getCounts() };
+    set({ votes: on ? state.votes.filter((s) => s !== slug) : [...state.votes, slug] });
+    setCounts({ ...before.counts, [slug]: Math.max(0, (before.counts[slug] ?? 0) + (on ? -1 : 1)) });
+    api<VoteState>(`/api/votes/${slug}`, { method: on ? 'DELETE' : 'POST', body: {} })
+      .then((r) => {
+        set({ votes: r.mine });
+        setCounts(r.counts);
+      })
+      .catch((e: Error) => {
+        set({ votes: before.votes });
+        setCounts(before.counts);
+        if (e instanceof ApiError && e.status === 401) set({ user: null, signInReason: 'Your session ended. Sign in again to keep voting.' });
+        else toast(e.message);
+      });
+    return on ? 'down' : 'up';
+  },
   restoreWish(slug: string, item: WishItem) {
     mutate({ wishlist: { ...state.wishlist, [slug]: item } }, () =>
       api<Me>(`/api/wishlist/${slug}`, { method: 'PUT', body: { target: item.target, alerts: item.alerts } }),
@@ -130,11 +151,11 @@ export const actions = {
   },
   async deleteAccount() {
     await api('/api/me', { method: 'DELETE' });
-    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false });
+    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false, votes: [] });
   },
   async signOut() {
     await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {});
-    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false });
+    set({ user: null, termsVersion: null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: false, votes: [] });
     toast('Signed out');
   },
 };

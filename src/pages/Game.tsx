@@ -7,7 +7,7 @@ import { giveawayState, STORES, type CatalogData, type Game, type Offer, type St
 import { discountPct, fmtDate, fmtIST, fmtShort, inr, priceLabel, timeLeft, usd } from '../lib/format';
 import { actions, useSaved } from '../lib/store';
 import { useNow } from '../lib/useNow';
-import { Cover, FallingPrice, GAME_PASS_URL, SteamScore, WishButton, rise, stagger } from '../components/bits';
+import { Cover, FallingPrice, GAME_PASS_URL, SteamScore, UpvoteButton, WishButton, rise, stagger } from '../components/bits';
 import { CatalogGate, useEntrance } from '../components/Gate';
 import { PriceChart, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
@@ -240,6 +240,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
         </div>
         <div className="actions">
           <WishButton game={game} withLabel />
+          <UpvoteButton game={game} withLabel />
           <button
             type="button"
             className="btn"

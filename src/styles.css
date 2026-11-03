@@ -312,7 +312,7 @@ img[data-loaded="cached"] { opacity: 1; }
 /* ---------- deal rows ---------- */
 .rows { display: flex; flex-direction: column; }
 .row {
-  display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px 110px 64px 36px; align-items: center; gap: 16px;
+  display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px 110px 64px 80px; align-items: center; gap: 16px;
   min-height: 80px; padding: 10px 12px; margin: 0 -12px; border-radius: 14px; position: relative;
 }
 .row + .row::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--rule); }
@@ -334,7 +334,8 @@ img[data-loaded="cached"] { opacity: 1; }
 .row .prices .was { font-size: 12px; }
 .row .pct { text-align: right; }
 .row-link::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
-.row .heart { position: relative; z-index: 1; }
+.row .acts { position: relative; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.row .sub .ends { color: var(--pill-warning-ink); }
 .row.row-mini { grid-template-columns: 84px minmax(0, 1fr) auto; min-height: 64px; }
 .row.row-mini .cover { width: 84px; height: 40px; }
 
@@ -471,12 +472,15 @@ img[data-loaded="cached"] { opacity: 1; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
-  .row { grid-template-columns: 96px minmax(0, 1fr) 110px 56px 36px; }
+  .row { grid-template-columns: 96px minmax(0, 1fr) 110px 56px 80px; }
   .row .store { display: none; }
   .row .cover { width: 96px; height: 45px; }
   .wish-row { grid-template-columns: 96px minmax(0, 1fr) 130px 160px 36px; }
   .wish-row .cover { width: 96px; height: 45px; }
   .wish-row .w-best { display: none; }
+  /* Four buttons beside the title leave it no room: they move under it. */
+  .object { grid-template-columns: 230px minmax(0, 1fr); }
+  .object .actions { grid-column: 2; flex-wrap: wrap; }
 }
 
 @media (max-width: 960px) {
@@ -499,7 +503,7 @@ img[data-loaded="cached"] { opacity: 1; }
   .giveaway .cover { width: 180px; }
   .giveaway > :last-child { grid-column: 2; }
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: var(--ground); border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
   .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: #bbb; padding: 6px 0; position: relative; }
@@ -516,6 +520,9 @@ img[data-loaded="cached"] { opacity: 1; }
   .counts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .row { grid-template-columns: 84px minmax(0, 1fr) auto 36px; gap: 12px; }
   .row .pct { display: none; }
+  .row .acts { flex-direction: column; gap: 0; }
+  .row .acts .upvote { width: 36px; height: 40px; }
+  .row .acts .heart { height: 32px; }
   .row .cover { width: 84px; height: 40px; }
   .free-now { grid-template-columns: 1fr; }
   .sk-row { grid-template-columns: 84px minmax(0, 1fr) 56px; gap: 12px; }
@@ -536,6 +543,8 @@ img[data-loaded="cached"] { opacity: 1; }
   .object .cover { width: 96px; border-radius: 10px; }
   .object h1 { font-size: 19px; }
   .object .actions .btn { flex: 1; }
+  .object .actions > :first-child { order: -2; } /* the wishlist button, then share beside it */
+  .object .actions .icon-btn { flex: none; order: -1; }
   .alert { grid-template-columns: 72px minmax(0, 1fr); }
   .giveaway { grid-template-columns: 112px minmax(0, 1fr); }
   .giveaway .cover { width: 112px; border-radius: 10px; }
@@ -570,3 +579,13 @@ img.avatar { object-fit: cover; padding: 0; }
 .genre-link:hover { color: var(--text); text-decoration-color: var(--text); }
 .import-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .import-form .input { flex: 1 1 240px; min-width: 0; }
+
+/* Paisa Vasool upvotes */
+.upvote {
+  display: grid; justify-items: center; align-content: center; gap: 1px; width: 40px; height: 44px; flex: none;
+  border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1;
+}
+.upvote:hover { background: var(--raised); color: var(--text); }
+.upvote[aria-pressed="true"], .upvote-btn[aria-pressed="true"] { color: var(--accent); }
+.upvote-n { color: var(--muted); font-weight: 600; }
+.upvote-count { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 600; }

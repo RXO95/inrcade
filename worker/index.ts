@@ -2,7 +2,7 @@ import * as api from './api';
 import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
-import { gamePage, genrePage, robots, sitemap } from './meta';
+import { gamePage, genrePage, robots, sitemap, vasoolPage } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 import { secure } from './secure';
@@ -19,6 +19,9 @@ const routes: [string, RegExp, Handler][] = [
   ['DELETE', /^\/api\/comments\/(\d+)$/, (r, env, [id]) => api.deleteComment(r, env, Number(id))],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/comments$/, (_r, env, [slug]) => api.listComments(env, slug)],
   ['POST', /^\/api\/games\/([a-z0-9-]+)\/comments$/, (r, env, [slug]) => api.postComment(r, env, slug)],
+  ['GET', /^\/api\/votes$/, (_r, env) => api.votes(env)],
+  ['POST', /^\/api\/votes\/([a-z0-9-]+)$/, (r, env, [slug]) => api.upvote(r, env, slug)],
+  ['DELETE', /^\/api\/votes\/([a-z0-9-]+)$/, (r, env, [slug]) => api.unvote(r, env, slug)],
   ['GET', /^\/api\/steam\/search$/, (r, env) => api.searchSteam(r, env)],
   ['POST', /^\/api\/games\/track$/, (r, env) => api.trackGame(r, env)],
   ['GET', /^\/api\/me$/, (r, env) => api.me(r, env)],
@@ -80,6 +83,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
   if (game && req.method === 'GET') return gamePage(req, env, game[1]);
   if (pathname === '/genres' && req.method === 'GET') return genrePage(req, env, null);
+  if (pathname === '/paisa-vasool' && req.method === 'GET') return vasoolPage(req, env);
   const genre = pathname.match(/^\/genre\/([a-z0-9-]+)\/?$/);
   if (genre && req.method === 'GET') return genrePage(req, env, genre[1]);
   if (pathname === '/sitemap.xml') return sitemap(env);
@@ -108,6 +112,7 @@ export default {
           else console.log('refresh', tasks, r);
           // Steam runs (every 30 minutes) save the catalogue, picking up what the GOG and Microsoft runs found in between.
           if (tasks.includes('steam') || tasks.includes('discover')) await api.saveCatalog(env);
+          if (tasks.includes('discover')) await api.pruneVotes(env);
         })
         .catch((e) => console.error('saving the catalogue failed', e)),
     );

@@ -188,13 +188,14 @@ test('comment and reply', async ({ page }, info) => {
   const text = `Is the Steam price the same with an Indian card? (${info.project.name})`;
   await page.getByLabel('Add a comment').fill(text);
   await page.getByRole('button', { name: 'Post comment' }).click();
-  await expect(page.getByText(text)).toBeVisible();
+  // The posted comment, not the box it was typed in (which may still hold the text for a moment).
+  await expect(page.getByRole('paragraph').filter({ hasText: text })).toBeVisible();
 
   const thread = page.locator('li').filter({ hasText: text }).first();
   await thread.getByRole('button', { name: 'Reply' }).click();
   await page.getByLabel('Your reply').fill(`Yes, it charged the same. (${info.project.name})`);
   await page.getByRole('button', { name: 'Post reply' }).click();
-  await expect(page.getByText(`Yes, it charged the same. (${info.project.name})`)).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: `Yes, it charged the same. (${info.project.name})` })).toBeVisible();
 });
 
 test('free-game alerts put live giveaways in Alerts', async ({ page }, info) => {
@@ -536,11 +537,11 @@ test('short lists keep covers clear of titles', async ({ page }) => {
   await page.goto('/');
   const rows = page.locator('.row-mini');
   await expect(rows.first()).toBeVisible();
-  for (const row of await rows.all()) {
-    const cover = (await row.locator('.cover').boundingBox())!;
-    const title = (await row.locator('.t').boundingBox())!;
-    expect(cover.x + cover.width).toBeLessThanOrEqual(title.x);
-  }
+  // Measured in one go: other tests' upvotes can reorder the Paisa Vasool card meanwhile.
+  const overlaps = await rows.evaluateAll((els) =>
+    els.filter((el) => el.querySelector('.cover')!.getBoundingClientRect().right > el.querySelector('.t')!.getBoundingClientRect().left).length,
+  );
+  expect(overlaps).toBe(0);
 });
 
 test('loading shows placeholder cards, then fades the covers in', async ({ page }) => {
@@ -613,4 +614,48 @@ test('a Steam wishlist import explains links it cannot use', async ({ page }, in
   const res = await anon.post('/api/wishlist/import', { data: { profile: 'gabelogannewell' } });
   expect(res.status()).toBe(401);
   await anon.dispose();
+});
+
+test('Paisa Vasool counts upvotes from the last day while the deal lasts', async ({ page, request }) => {
+  const { counts } = await (await request.get('/api/votes')).json();
+  // Fixtures: two recent upvotes count; one from two days ago doesn't, nor one at a sale price that has ended.
+  expect(counts['hollow-knight']).toBe(2);
+  expect(counts['dead-cells']).toBeUndefined();
+  await page.goto('/paisa-vasool');
+  await expect(page.getByRole('heading', { level: 1, name: 'Paisa Vasool' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upvote Hollow Knight: 2 upvotes today' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dead Cells' })).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Paisa Vasool today' })).toBeVisible();
+  await expect(page.getByLabel('2 upvotes', { exact: true })).toBeVisible();
+});
+
+test('upvote a deal, find it on Paisa Vasool, take it back', async ({ page }, info) => {
+  await signIn(page, player(info), '/game/hades');
+  await page.getByRole('button', { name: /^Upvote Hades/ }).click();
+  const mine = page.getByRole('button', { name: /^Take back your upvote for Hades: \d+ upvotes? today$/ });
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await expect(mine).toContainText('Paisa vasool!');
+
+  // Saved on the server: another page load still has it, and it is ranked.
+  await page.goto('/paisa-vasool');
+  await page.getByRole('button', { name: /^Take back your upvote for Hades/ }).click();
+  // Still listed until the page is left, so it can be upvoted again.
+  await expect(page.getByRole('button', { name: /^Upvote Hades/ })).toBeVisible();
+  await expect.poll(async () => (await (await page.request.get('/api/me')).json()).votes).toEqual([]);
+});
+
+test('signed out: upvoting asks to sign in, and the API refuses it', async ({ page, request }) => {
+  await page.goto('/deals');
+  await page.getByRole('button', { name: /^Upvote Elden Ring/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign in to INRcade' })).toBeVisible();
+  expect((await request.post('/api/votes/hades', { data: {} })).status()).toBe(401);
+  expect((await request.post('/api/votes/hades', { data: {}, headers: { Origin: 'https://evil.example' } })).status()).toBe(403);
+});
+
+test('sales ending soon say so, and sort first', async ({ page }) => {
+  await page.goto('/deals?sort=ends');
+  await expect(page.getByLabel('Sort by')).toHaveValue('ends');
+  const first = page.locator('.row').first();
+  await expect(first).toContainText(/ale ends in 2d/);
 });

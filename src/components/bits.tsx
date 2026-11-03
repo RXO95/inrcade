@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
-import { Heart, ThumbsUp } from 'lucide-react';
+import { ArrowBigUp, Heart, ThumbsUp } from 'lucide-react';
 import { actions, getSaved, requireSignIn, useSaved } from '../lib/store';
 import { api } from '../lib/api';
+import { useVoteCount } from '../lib/votes';
 import { inr, num, steamVerdict } from '../lib/format';
 import { toast } from './Toasts';
 import type { Game } from '../lib/catalog';
@@ -94,6 +95,43 @@ export function WishButton({ game, withLabel = false }: { game: Game; withLabel?
   return (
     <button type="button" className="heart" aria-pressed={on} aria-label={on ? `Remove ${game.title} from wishlist` : `Add ${game.title} to wishlist`} onClick={click}>
       {icon}
+    </button>
+  );
+}
+
+/**
+ * Paisa Vasool: "this deal is worth the money". Shows the game's upvotes from the last 24 hours.
+ * Compact (in lists) it is an arrow over the count; `withLabel` (on a game page) is a button with words.
+ */
+export function UpvoteButton({ game, withLabel = false }: { game: Game; withLabel?: boolean }) {
+  const on = useSaved((s) => s.votes.includes(game.slug));
+  // Counts are cached at the edge for 30 seconds, so a fresh upvote may not be in them yet.
+  const n = Math.max(useVoteCount(game.slug), on ? 1 : 0);
+  const [burst, setBurst] = useState(0);
+  const click = () => {
+    const r = actions.toggleVote(game.slug);
+    if (r === 'up') setBurst((b) => b + 1);
+  };
+  const icon = (
+    <motion.span key={burst} initial={burst ? { y: 5, scale: 0.7 } : false} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 15 }} style={{ display: 'grid' }}>
+      <ArrowBigUp size={withLabel ? 18 : 20} strokeWidth={2} fill={on ? 'currentColor' : 'none'} aria-hidden />
+    </motion.span>
+  );
+  const label = `${on ? 'Take back your upvote for' : 'Upvote'} ${game.title}: ${n === 1 ? '1 upvote' : `${num(n)} upvotes`} today`;
+
+  if (withLabel) {
+    return (
+      <button type="button" className="btn upvote-btn" aria-pressed={on} aria-label={label} title="Worth the money? Upvotes count for 24 hours." onClick={click}>
+        {icon}
+        {on ? 'Paisa vasool!' : 'Paisa vasool?'}
+        {n > 0 && <span className="num upvote-n">{num(n)}</span>}
+      </button>
+    );
+  }
+  return (
+    <button type="button" className="upvote" aria-pressed={on} aria-label={label} title="Worth the money? Upvote it." onClick={click}>
+      {icon}
+      {n > 0 && <span className="num">{num(n)}</span>}
     </button>
   );
 }
