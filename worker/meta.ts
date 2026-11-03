@@ -61,8 +61,8 @@ export async function sitemap(env: Env): Promise<Response> {
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 
-/** Points crawlers at the sitemap, on whichever address the site is served from. */
+/** Points crawlers at the sitemap. Pages need the catalogue and game APIs to render, so crawlers may read those. */
 export function robots(env: Env): Response {
-  const body = `User-agent: *\nDisallow: /api/\nDisallow: /moderation\n\nSitemap: ${new URL('/sitemap.xml', env.APP_URL)}\n`;
+  const body = `User-agent: *\nAllow: /api/catalog\nAllow: /api/games/\nDisallow: /api/\nDisallow: /moderation\n\nSitemap: ${new URL('/sitemap.xml', env.APP_URL)}\n`;
   return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
 }

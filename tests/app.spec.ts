@@ -523,6 +523,8 @@ test('the moderation page is a 404 for everyone else', async ({ page }, info) =>
 test('search engines get a sitemap of every priced game', async ({ request }) => {
   const robots = await request.get('/robots.txt');
   expect(await robots.text()).toContain('Sitemap: http://localhost:8788/sitemap.xml');
+  // Pages render from the catalogue API, so crawlers must be able to read it.
+  expect(await robots.text()).toMatch(/Allow: \/api\/catalog\n[\s\S]*Disallow: \/api\//);
   const map = await request.get('/sitemap.xml');
   expect(map.headers()['content-type']).toContain('application/xml');
   const xml = await map.text();

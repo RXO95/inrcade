@@ -16,9 +16,9 @@ import Cookies from './pages/Cookies';
 import Moderation from './pages/Moderation';
 
 const TITLES: Record<string, string> = {
-  '/': 'INRcade · PC game prices in rupees',
-  '/deals': 'Deals · INRcade',
-  '/free': 'Free games · INRcade',
+  '/': 'INRcade · PC game prices in India, in rupees',
+  '/deals': 'PC game deals in India · INRcade',
+  '/free': 'Free PC games to claim now · INRcade',
   '/wishlist': 'Wishlist · INRcade',
   '/alerts': 'Alerts · INRcade',
   '/privacy': 'Privacy Policy · INRcade',
