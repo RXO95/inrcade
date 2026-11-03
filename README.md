@@ -25,7 +25,7 @@ IsThereAnyDeal's API would add more stores, but its terms forbid sites that comp
 
 The catalogue grows three ways: the fetcher works down Steam's India top sellers (400 places every 2 hours, to the top 3,000, then starts again) and picks up its specials and new releases; signed-in players can add any Steam game from search (20 a day each); and importing a Steam wishlist adds its games (200 new ones an import). Free-to-play games, soundtracks and DLC are refused, because there's no game price to track. The fetcher stops adding games at 4,000.
 
-Visits don't query the database for the catalogue: after every fetcher run the Worker builds it once, gzips it, and keeps it in a KV namespace (`CATALOG`), which each visit reads. Each game's lowest price is kept on the game as prices are written, so building the catalogue never scans price history.
+Visits don't query the database for the catalogue: after each Steam and discovery run, D1 writes the whole catalogue as JSON with its JSON functions (so it costs the Worker almost no CPU), and the Worker keeps it in a KV namespace (`CATALOG`), which each visit streams; Cloudflare compresses it on the way out. Each game's lowest price is kept on the game as prices are written, so building the catalogue never scans price history.
 
 ## What players can do
 
@@ -94,7 +94,7 @@ Every response also gets security headers from `worker/secure.ts`: a Content Sec
 
 Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
 
-Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1 with 5 million rows read and 100,000 written a day, 1,000 KV writes a day (the catalogue is saved about 150 times a day), and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
+Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1 with 5 million rows read and 100,000 written a day, 1,000 KV writes a day (the catalogue is saved about 60 times a day), and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
 
 **Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `shared/policy.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
 

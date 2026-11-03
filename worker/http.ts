@@ -12,7 +12,7 @@ export interface Env {
   INGEST_SECRET?: string;
   /** Comma-separated Google account IDs who can review reported posts (wrangler secret put MODERATORS). */
   MODERATORS?: string;
-  /** Holds the gzipped catalogue the fetcher builds (worker/api.ts saveCatalog). Optional: without it, each visit builds it. */
+  /** Holds the catalogue JSON the fetcher builds (worker/api.ts saveCatalog). Optional: without it, each visit builds it. */
   CATALOG?: KVNamespace;
 }
 

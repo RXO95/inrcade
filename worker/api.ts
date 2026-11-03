@@ -1,6 +1,6 @@
 import { TAG_NAMES } from '../shared/genres';
 import { parseSteamProfile, PROFILE_HELP } from '../shared/steam';
-import { LIMITS, type Catalog, type Comment, type Game, type Giveaway, type Me, type Offer, type PricePoint, type Review, type SteamImport, type StoreId } from '../shared/types';
+import { LIMITS, type Catalog, type Comment, type Me, type PricePoint, type Review, type SteamImport } from '../shared/types';
 import { REPORTS_TO_HIDE } from '../shared/policy';
 import { currentUser, recordConsent, requireUser } from './auth';
 import { normalizeTitle, steamDetails, steamItems, steamPrices, steamSearch, steamVanityId, steamWishlist, type SteamItem } from './fetchers/sources';
@@ -10,117 +10,91 @@ import { insertSteamItem, linkSteam, priceStatements, slugify, titlesWithoutStea
 
 // ---------- catalogue (public) ----------
 
-interface GameRow { slug: string; steam_app_id: number | null; title: string; developer: string | null; year: number | null; genres: string; image: string | null; gog_checked_at: string | null; ms_checked_at: string | null; steam_checked_at: string | null; home_store: StoreId; steam_up: number | null; steam_down: number | null; game_pass: number; tags: string | null; low_price: number | null; low_date: string | null; tracked_since: string | null }
-interface OfferRow { game_slug: string; store: StoreId; price: number; base: number; currency: 'INR' | 'USD'; price_minor: number | null; url: string; ends_at: string | null; updated_at: string }
+// The catalogue is written as JSON by D1 itself (its JSON functions), so the Worker's share of building it is joining
+// a few strings: a catalogue of thousands of games costs D1 time, not the free plan's few milliseconds of Worker CPU.
 
-/** Every priced game, or only those in `slugs` (with no giveaways). */
-export async function buildCatalog(env: Env, slugs?: string[]): Promise<Catalog> {
-  // With slugs: only those games. json_each keeps it to one bound parameter however many there are.
-  const only = slugs ? 'WHERE slug IN (SELECT value FROM json_each(?1))' : '';
-  const onlyOffers = slugs ? 'AND game_slug IN (SELECT value FROM json_each(?1))' : '';
-  const bind = (q: D1PreparedStatement) => (slugs ? q.bind(JSON.stringify(slugs)) : q);
-  const [games, offers, giveaways, meta] = await env.DB.batch([
-    bind(
+/** Epic prices come from a rotating feed; one not seen for 10 days may have changed, so it is left out. */
+const LIVE_OFFERS = `SELECT rowid AS rid, * FROM offers WHERE store != 'epic' OR updated_at > datetime('now', '-10 days')`;
+
+/** One game, as the catalogue's Game type (shared/types.ts). Nested JSON is wrapped in json() so it isn't quoted. */
+const GAME_JSON = `json_object(
+  'slug', g.slug, 'appId', g.steam_app_id, 'title', g.title, 'developer', g.developer, 'year', g.year,
+  'genres', json(g.genres), 'tags', json(COALESCE(g.tags, '[]')), 'image', g.image, 'homeStore', g.home_store,
+  'base', COALESCE((SELECT base FROM o WHERE o.game_slug = g.slug AND o.store = g.home_store),
+                   (SELECT base FROM o WHERE o.game_slug = g.slug ORDER BY o.price, o.rid LIMIT 1)),
+  'offers', json((SELECT json_group_array(json(x)) FROM (
+    SELECT json_object('store', o.store, 'price', o.price, 'base', o.base, 'currency', o.currency, 'priceMinor', o.price_minor, 'url', o.url,
+      -- A discount that has already ended is not a discount any more.
+      'endsAt', CASE WHEN o.ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now') THEN o.ends_at END, 'checkedAt', o.updated_at) AS x
+    FROM o WHERE o.game_slug = g.slug ORDER BY o.price, o.rid))),
+  'low', json(CASE WHEN g.low_price IS NOT NULL AND g.low_date IS NOT NULL THEN json_object('price', g.low_price, 'date', g.low_date) END),
+  'trackedSince', g.tracked_since,
+  'gogChecked', json(CASE WHEN g.gog_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
+  'msChecked', json(CASE WHEN g.ms_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
+  'steamChecked', json(CASE WHEN g.steam_app_id IS NOT NULL OR g.steam_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
+  'rating', json(CASE WHEN g.steam_up IS NOT NULL AND g.steam_down IS NOT NULL THEN json_object('up', g.steam_up, 'down', g.steam_down) END),
+  'gamePass', json(CASE WHEN g.game_pass = 1 THEN 'true' ELSE 'false' END))`;
+
+/** Games per query: D1 returns at most 2 MB in one value, and a game is under 1 KB. */
+const CHUNK = 1000;
+
+/** The catalogue as JSON text: every priced game, or only those in `slugs` (then with no giveaways). */
+export async function catalogJson(env: Env, slugs?: string[]): Promise<string> {
+  const range = (await env.DB.prepare('SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM games').first<{ lo: number | null; hi: number | null }>())!;
+  const lo = range.lo ?? 0;
+  const hi = range.hi ?? -1;
+  const chunks: D1PreparedStatement[] = [];
+  for (let from = lo; from <= hi; from += CHUNK) {
+    chunks.push(
       env.DB.prepare(
-        `SELECT slug, steam_app_id, title, developer, year, genres, tags, image, gog_checked_at, ms_checked_at, steam_checked_at, home_store,
-           steam_up, steam_down, game_pass, low_price, low_date, tracked_since FROM games ${only}`,
-      ),
+        `WITH o AS (${LIVE_OFFERS})
+         SELECT group_concat(j, ',') AS games FROM (
+           SELECT ${GAME_JSON} AS j FROM games g
+           WHERE g.rowid >= ?1 AND g.rowid < ?2 AND EXISTS (SELECT 1 FROM o WHERE o.game_slug = g.slug)
+             AND (?3 IS NULL OR g.slug IN (SELECT value FROM json_each(?3)))
+           ORDER BY g.rowid)`,
+      ).bind(from, from + CHUNK, slugs ? JSON.stringify(slugs) : null),
+    );
+  }
+  const [head, giveaways, ...games] = await env.DB.batch<{ v?: string; games?: string | null }>([
+    env.DB.prepare(
+      `SELECT json_object('updatedAt', (SELECT value FROM meta WHERE key = 'refreshed_at'),
+         'usdInr', (SELECT CAST(value AS REAL) FROM meta WHERE key = 'usd_inr')) AS v`,
     ),
-    // Epic prices come from a rotating feed; one not seen for 10 days may have changed, so it is left out.
-    bind(
-      env.DB.prepare(
-        `SELECT game_slug, store, price, base, currency, price_minor, url, ends_at, updated_at FROM offers
-         WHERE (store != 'epic' OR updated_at > datetime('now', '-10 days')) ${onlyOffers}`,
-      ),
-    ),
-    env.DB.prepare(`SELECT id, store, title, game_slug, image, url, worth, starts_at, ends_at FROM giveaways WHERE ends_at > ? AND ? ORDER BY starts_at`).bind(
-      new Date(Date.now() - 30 * 86400000).toISOString(),
-      slugs ? 0 : 1,
-    ),
-    env.DB.prepare(`SELECT key, value FROM meta WHERE key IN ('refreshed_at', 'usd_inr')`),
+    // Live and upcoming giveaways, plus the last 30 days of ended ones.
+    env.DB.prepare(
+      `SELECT COALESCE(json_group_array(json(x)), '[]') AS v FROM (
+         SELECT json_object('id', id, 'store', store, 'title', title, 'slug', game_slug, 'image', image, 'url', url, 'worth', worth,
+           'startsAt', starts_at, 'endsAt', ends_at) AS x
+         FROM giveaways WHERE ends_at > ?1 AND ?2 ORDER BY starts_at)`,
+    ).bind(new Date(Date.now() - 30 * 86400000).toISOString(), slugs ? 0 : 1),
+    ...chunks,
   ]);
-
-  const offersBy = new Map<string, Offer[]>();
-  for (const o of offers.results as unknown as OfferRow[]) {
-    const list = offersBy.get(o.game_slug) ?? [];
-    list.push({
-      store: o.store,
-      price: o.price,
-      base: o.base,
-      currency: o.currency,
-      priceMinor: o.price_minor,
-      url: o.url,
-      // A discount that has already ended is not a discount any more.
-      endsAt: o.ends_at && o.ends_at > new Date().toISOString() ? o.ends_at : null,
-      checkedAt: o.updated_at,
-    });
-    offersBy.set(o.game_slug, list);
-  }
-  const m = new Map((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
-
-  const list: Game[] = [];
-  for (const g of games.results as unknown as GameRow[]) {
-    const gameOffers = (offersBy.get(g.slug) ?? []).sort((a, b) => a.price - b.price);
-    if (gameOffers.length === 0) continue; // not priced yet
-    const home = gameOffers.find((o) => o.store === g.home_store);
-    list.push({
-      slug: g.slug,
-      appId: g.steam_app_id,
-      title: g.title,
-      developer: g.developer,
-      year: g.year,
-      genres: JSON.parse(g.genres) as string[],
-      tags: g.tags ? (JSON.parse(g.tags) as string[]) : [],
-      image: g.image,
-      homeStore: g.home_store,
-      base: home?.base ?? gameOffers[0].base,
-      offers: gameOffers,
-      low: g.low_price != null && g.low_date ? { price: g.low_price, date: g.low_date } : null,
-      trackedSince: g.tracked_since,
-      gogChecked: g.gog_checked_at != null,
-      msChecked: g.ms_checked_at != null,
-      steamChecked: g.steam_app_id != null || g.steam_checked_at != null,
-      rating: g.steam_up != null && g.steam_down != null ? { up: g.steam_up, down: g.steam_down } : null,
-      gamePass: g.game_pass === 1,
-    });
-  }
-
-  const body: Catalog = {
-    updatedAt: m.get('refreshed_at') ?? null,
-    usdInr: m.has('usd_inr') ? Number(m.get('usd_inr')) : null,
-    games: list,
-    giveaways: (giveaways.results as Record<string, string | number | null>[]).map(
-      (r): Giveaway => ({
-        id: r.id as string,
-        store: r.store as StoreId,
-        title: r.title as string,
-        slug: (r.game_slug as string) ?? null,
-        image: (r.image as string) ?? null,
-        url: r.url as string,
-        worth: (r.worth as number) ?? null,
-        startsAt: r.starts_at as string,
-        endsAt: r.ends_at as string,
-      }),
-    ),
-  };
-  return body;
+  const parts = games.map((r) => r.results[0]?.games).filter(Boolean);
+  return `${head.results[0].v!.slice(0, -1)},"games":[${parts.join(',')}],"giveaways":${giveaways.results[0].v}}`;
 }
 
-const SNAPSHOT = 'catalog.json.gz';
+/** The catalogue's games for `slugs`, as objects: for answers that add games to the page. */
+export async function buildCatalog(env: Env, slugs: string[]): Promise<Catalog> {
+  return JSON.parse(await catalogJson(env, slugs)) as Catalog;
+}
+
+const SNAPSHOT = 'catalog.json';
 
 /**
- * Builds the catalogue and stores it gzipped in KV, so a visit costs one KV read instead of a database query and
- * a few milliseconds of CPU per game. The fetcher calls this after every run; adding games calls it too.
+ * Builds the catalogue and stores it in KV, so a visit costs one KV read instead of a database query.
+ * Cloudflare compresses it on the way to the browser. The fetcher calls this after its Steam and discovery runs;
+ * adding games calls it too.
  */
 export async function saveCatalog(env: Env) {
-  const body = await buildCatalog(env);
-  if (!env.CATALOG) return body;
-  const gz = await new Response(new Blob([JSON.stringify(body)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
-  await env.CATALOG.put(SNAPSHOT, gz);
-  await env.DB.prepare(`INSERT INTO meta (key, value) VALUES ('catalog_saved_at', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
-    .bind(new Date().toISOString())
-    .run();
-  return body;
+  const text = await catalogJson(env);
+  if (env.CATALOG) {
+    await env.CATALOG.put(SNAPSHOT, text);
+    await env.DB.prepare(`INSERT INTO meta (key, value) VALUES ('catalog_saved_at', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
+      .bind(new Date().toISOString())
+      .run();
+  }
+  return text;
 }
 
 /**
@@ -134,20 +108,12 @@ export async function saveCatalogSoon(env: Env) {
   await saveCatalog(env);
 }
 
-export async function catalog(req: Request, env: Env) {
+export async function catalog(env: Env) {
   // Prices change at most every 30 minutes; browsers may reuse this for a minute.
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' };
-  let gz = env.CATALOG ? await env.CATALOG.get(SNAPSHOT, { type: 'arrayBuffer' }) : null;
-  if (!gz) {
-    // First visit after a deploy to a fresh namespace, or no KV (some local setups): build it now.
-    const body = await saveCatalog(env);
-    return json(body, { headers: { 'Cache-Control': headers['Cache-Control'] } });
-  }
-  // Send it as stored when the browser takes gzip (they all do); unzip for anything that doesn't.
-  if ((req.headers.get('Accept-Encoding') ?? '').includes('gzip')) {
-    return new Response(gz, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
-  }
-  return new Response(new Response(gz).body!.pipeThrough(new DecompressionStream('gzip')), { headers });
+  // Streamed straight from KV; the first visit after a deploy to a fresh namespace builds it.
+  const stored = env.CATALOG ? await env.CATALOG.get(SNAPSHOT, { type: 'stream' }) : null;
+  return new Response(stored ?? (await saveCatalog(env)), { headers });
 }
 
 export async function history(env: Env, slug: string) {
