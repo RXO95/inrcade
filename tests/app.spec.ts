@@ -659,3 +659,14 @@ test('sales ending soon say so, and sort first', async ({ page }) => {
   const first = page.locator('.row').first();
   await expect(first).toContainText(/ale ends in 2d/);
 });
+
+test('icons Google can use, and missing files are real 404s', async ({ request }) => {
+  const ico = await request.get('/favicon.ico');
+  expect(ico.status()).toBe(200);
+  expect(ico.headers()['content-type']).toMatch(/icon/);
+  expect((await request.get('/favicon-96.png')).headers()['content-type']).toBe('image/png');
+  const home = await (await request.get('/')).text();
+  expect(home).toContain('<link rel="icon" href="/favicon.ico" sizes="48x48"');
+  expect((await request.get('/no-such-icon.png')).status()).toBe(404);
+  expect((await request.get('/game/hades')).status()).toBe(200);
+});

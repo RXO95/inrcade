@@ -88,7 +88,15 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (genre && req.method === 'GET') return genrePage(req, env, genre[1]);
   if (pathname === '/sitemap.xml') return sitemap(env);
   if (pathname === '/robots.txt') return robots(env);
-  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+  if (!pathname.startsWith('/api/')) {
+    const res = await env.ASSETS.fetch(req);
+    // A missing file (a path with an extension) is a real 404, not the app's page: crawlers asking for /favicon.ico
+    // or an old image would otherwise get a web page back.
+    if (/\.[a-z0-9]+$/i.test(pathname) && pathname !== '/index.html' && res.headers.get('Content-Type')?.startsWith('text/html')) {
+      return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+    return res;
+  }
   try {
     return await handleApi(req, env);
   } catch (e) {
