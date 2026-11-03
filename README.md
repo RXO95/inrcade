@@ -85,7 +85,7 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 
 Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
 
-Free-plan limits that matter: 100,000 Worker requests a day (static files are free; API calls and game-page visits count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
+Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
 
 **Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `shared/policy.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
 
