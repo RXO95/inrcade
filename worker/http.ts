@@ -12,8 +12,6 @@ export interface Env {
   INGEST_SECRET?: string;
   /** Comma-separated Google account IDs who can review reported posts (wrangler secret put MODERATORS). */
   MODERATORS?: string;
-  /** Cloudflare Web Analytics site token (public). Unset: no visit counting. */
-  ANALYTICS_TOKEN?: string;
 }
 
 export class HttpError extends Error {

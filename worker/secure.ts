@@ -1,7 +1,7 @@
-// Headers every response gets, and the visit counter added to pages.
+// Security headers every response gets.
 import type { Env } from './http';
 
-// Cloudflare Web Analytics: counts page views without cookies. Its site token is public (it sits in the page).
+// Cloudflare Web Analytics (automatic setup) adds its cookieless beacon to our pages at the edge; it loads from here and reports there.
 const BEACON_HOST = 'https://static.cloudflareinsights.com';
 const BEACON_REPORT = 'https://cloudflareinsights.com';
 
@@ -24,7 +24,7 @@ function policy(secure: boolean) {
   ].join('; ');
 }
 
-/** Security headers on every response, and the analytics script on every page when a token is set. */
+/** Security headers on every response. */
 export function secure(res: Response, env: Env): Response {
   const out = new Response(res.body, res);
   const h = out.headers;
@@ -36,9 +36,5 @@ export function secure(res: Response, env: Env): Response {
   h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   h.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   if (https) h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-
-  const token = env.ANALYTICS_TOKEN ?? '';
-  if (!/^[0-9a-f]{32}$/.test(token) || !(h.get('Content-Type') ?? '').startsWith('text/html')) return out;
-  const beacon = `<script defer src="${BEACON_HOST}/beacon.min.js" data-cf-beacon='{"token":"${token}","spa":true}'></script>`;
-  return new HTMLRewriter().on('body', { element: (e) => void e.append(beacon, { html: true }) }).transform(out);
+  return out;
 }

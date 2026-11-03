@@ -83,7 +83,7 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 
    **Moderation** then appears in your account menu. Everyone else gets a 404 there. Locally, "Dev player" is a moderator (`.dev.vars`).
 
-**Visit counts:** in the Cloudflare dashboard, open Analytics & Logs → Web Analytics → Add a site, enter the domain, and choose the manual JavaScript snippet. Copy the token from it into `ANALYTICS_TOKEN` under `vars` in `wrangler.jsonc` and deploy. The Worker adds Cloudflare's cookieless beacon to every page (`worker/secure.ts`); without a token there's no counting.
+**Visit counts:** in the Cloudflare dashboard, open Analytics & Logs → Web Analytics → Add a site, enter the domain, and choose automatic setup. Cloudflare then adds its cookieless beacon to every page itself; the Content Security Policy in `worker/secure.ts` allows it.
 
 Every response also gets security headers from `worker/secure.ts`: a Content Security Policy, HSTS, and protection against framing and MIME sniffing. A new script, font or API host has to be added to that policy, or browsers will block it.
 
