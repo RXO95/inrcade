@@ -77,7 +77,7 @@ export interface Me {
   freeAlerts: boolean;
   readAlerts: string[];
   moderator: boolean; // can review reported posts at /moderation
-  votes: string[]; // games this player upvoted whose vote still counts (Paisa Vasool)
+  votes: string[]; // games this player upvoted whose vote still counts (Hot deals)
 }
 
 export interface Review {
@@ -135,7 +135,7 @@ export interface SteamImport {
   me: Me;
 }
 
-/** Paisa Vasool: upvotes per game over the last 24 hours, counting only deals that are still on. */
+/** Hot deals: upvotes per game over the last 24 hours, counting only deals that are still on. */
 export interface VoteCounts {
   counts: Record<string, number>;
 }

@@ -65,7 +65,7 @@ UPDATE games SET low_price = (
 UPDATE games SET low_date = (
   SELECT MIN(date) FROM price_history h WHERE h.game_slug = games.slug AND h.store = games.home_store AND h.date >= date('now', '-365 days') AND h.price = games.low_price);
 
--- Paisa Vasool: three fixture players' upvotes. Hollow Knight has two that count; one from two days ago doesn't.
+-- Hot deals: three fixture players' upvotes. Hollow Knight has two that count; one from two days ago doesn't.
 -- Dead Cells was upvoted at ₹100, below today's price: that sale ended, so its vote doesn't count.
 INSERT INTO users (id, google_sub, name, terms_version) VALUES (9001, 'fixture:a', 'Voter A', 1), (9002, 'fixture:b', 'Voter B', 1), (9003, 'fixture:c', 'Voter C', 1);
 INSERT INTO votes (user_id, game_slug, price, voted_at) VALUES

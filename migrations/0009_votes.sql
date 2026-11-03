@@ -1,4 +1,4 @@
--- Upvotes for Paisa Vasool: a player says a game's price today is worth it.
+-- Upvotes for Hot deals: a player says a game's price today is worth it.
 -- A vote counts for 24 hours, and only while the price stays near what it was when they voted.
 CREATE TABLE votes (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

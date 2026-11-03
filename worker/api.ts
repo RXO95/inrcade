@@ -292,7 +292,7 @@ export async function postComment(req: Request, env: Env, slug: string) {
   return listComments(env, slug);
 }
 
-// ---------- upvotes (Paisa Vasool) ----------
+// ---------- upvotes (Hot deals) ----------
 
 const VOTES_PER_HOUR = 60;
 

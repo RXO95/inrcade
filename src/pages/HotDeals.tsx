@@ -3,30 +3,30 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ArrowBigUp } from 'lucide-react';
 import type { CatalogData } from '../lib/catalog';
-import { useVotes, vasoolDeals } from '../lib/votes';
+import { useVotes, hotDeals } from '../lib/votes';
 import { DealRow } from '../components/DealRow';
 import { CatalogGate, SkeletonRows } from '../components/Gate';
 import { ShowMore, usePaged } from '../components/ShowMore';
 import { UpdatedNote } from './Home';
 
-export default function PaisaVasool() {
-  return <CatalogGate title="Paisa Vasool">{(data) => <VasoolBody data={data} />}</CatalogGate>;
+export default function HotDeals() {
+  return <CatalogGate title="Hot deals">{(data) => <HotDealsBody data={data} />}</CatalogGate>;
 }
 
-function VasoolBody({ data }: { data: CatalogData }) {
+function HotDealsBody({ data }: { data: CatalogData }) {
   // Fresh counts each time the page opens (they are at most 30 seconds old at the edge).
   const { counts, ready } = useVotes(15_000);
   // A game whose last upvote is taken back here stays in the list until the page is left, so it can be upvoted again.
   const shown = useRef(new Set<string>());
-  const list = vasoolDeals(data, counts, shown.current);
+  const list = hotDeals(data, counts, shown.current);
   for (const d of list) shown.current.add(d.game.slug);
-  const { n, more } = usePaged('vasool');
+  const { n, more } = usePaged('hot');
 
   return (
     <>
       <div className="title-row">
         <div>
-          <h1>Paisa Vasool</h1>
+          <h1>Hot deals</h1>
           <p>
             Deals players say are worth the money, ranked by upvotes from the last 24 hours. Tap <ArrowBigUp size={15} aria-label="the upvote arrow" style={{ verticalAlign: '-2px' }} /> on
             any game to add yours. An upvote stops counting after a day, or sooner if the sale ends.
@@ -37,9 +37,9 @@ function VasoolBody({ data }: { data: CatalogData }) {
         </Link>
       </div>
 
-      <section className="card" aria-labelledby="vasool-h">
+      <section className="card" aria-labelledby="hot-h">
         <div className="toolbar">
-          <h2 id="vasool-h" aria-live="polite">
+          <h2 id="hot-h" aria-live="polite">
             {!ready ? 'Counting upvotes…' : list.length === 0 ? 'No upvotes yet today' : `${list.length} ${list.length === 1 ? 'deal' : 'deals'} upvoted today`}
           </h2>
         </div>

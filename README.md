@@ -32,7 +32,7 @@ Visits don't query the database for the catalogue: after each Steam and discover
 - Compare Steam and GOG prices in rupees, with a Steam price history chart
 - See each game's Steam rating and whether it's included with PC Game Pass
 - Filter deals by store, genre, price ceiling or Game Pass, and sort by discount, sale ending soonest, price, rating or name; sales ending within three days say so in the list
-- Upvote a deal that's worth the money: **Paisa Vasool** (`/paisa-vasool`, and a card on the home page) ranks games by upvotes from the last 24 hours. A vote stops counting after a day, or once the best price is more than 5% above what it was when the player voted (the sale ended). Signed-in players only, 60 votes an hour; counts are cached at Cloudflare's edge for 30 seconds, and votes are deleted after 30 days
+- Upvote a deal that's worth the money: **Hot deals** (`/hot-deals`, and a card on the home page) ranks games by upvotes from the last 24 hours. A vote stops counting after a day, or once the best price is more than 5% above what it was when the player voted (the sale ended). Signed-in players only, 60 votes an hour; counts are cached at Cloudflare's edge for 30 seconds, and votes are deleted after 30 days
 - Browse genre pages (`/genres`, `/genre/horror` …) built from Steam's player tags, each with its own search title and description
 - Import a public Steam wishlist into their INRcade wishlist, with price alerts on
 - Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free

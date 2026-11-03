@@ -537,7 +537,7 @@ test('short lists keep covers clear of titles', async ({ page }) => {
   await page.goto('/');
   const rows = page.locator('.row-mini');
   await expect(rows.first()).toBeVisible();
-  // Measured in one go: other tests' upvotes can reorder the Paisa Vasool card meanwhile.
+  // Measured in one go: other tests' upvotes can reorder the Hot deals card meanwhile.
   const overlaps = await rows.evaluateAll((els) =>
     els.filter((el) => el.querySelector('.cover')!.getBoundingClientRect().right > el.querySelector('.t')!.getBoundingClientRect().left).length,
   );
@@ -616,29 +616,29 @@ test('a Steam wishlist import explains links it cannot use', async ({ page }, in
   await anon.dispose();
 });
 
-test('Paisa Vasool counts upvotes from the last day while the deal lasts', async ({ page, request }) => {
+test('Hot deals counts upvotes from the last day while the deal lasts', async ({ page, request }) => {
   const { counts } = await (await request.get('/api/votes')).json();
   // Fixtures: two recent upvotes count; one from two days ago doesn't, nor one at a sale price that has ended.
   expect(counts['hollow-knight']).toBe(2);
   expect(counts['dead-cells']).toBeUndefined();
-  await page.goto('/paisa-vasool');
-  await expect(page.getByRole('heading', { level: 1, name: 'Paisa Vasool' })).toBeVisible();
+  await page.goto('/hot-deals');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hot deals' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upvote Hollow Knight: 2 upvotes today' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Dead Cells' })).toHaveCount(0);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Paisa Vasool today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hot deals today' })).toBeVisible();
   await expect(page.getByLabel('2 upvotes', { exact: true })).toBeVisible();
 });
 
-test('upvote a deal, find it on Paisa Vasool, take it back', async ({ page }, info) => {
+test('upvote a deal, find it on Hot deals, take it back', async ({ page }, info) => {
   await signIn(page, player(info), '/game/hades');
   await page.getByRole('button', { name: /^Upvote Hades/ }).click();
   const mine = page.getByRole('button', { name: /^Take back your upvote for Hades: \d+ upvotes? today$/ });
   await expect(mine).toHaveAttribute('aria-pressed', 'true');
-  await expect(mine).toContainText('Paisa vasool!');
+  await expect(mine).toContainText('Upvoted');
 
   // Saved on the server: another page load still has it, and it is ranked.
-  await page.goto('/paisa-vasool');
+  await page.goto('/hot-deals');
   await page.getByRole('button', { name: /^Take back your upvote for Hades/ }).click();
   // Still listed until the page is left, so it can be upvoted again.
   await expect(page.getByRole('button', { name: /^Upvote Hades/ })).toBeVisible();

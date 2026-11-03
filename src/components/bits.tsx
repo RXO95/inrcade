@@ -100,7 +100,7 @@ export function WishButton({ game, withLabel = false }: { game: Game; withLabel?
 }
 
 /**
- * Paisa Vasool: "this deal is worth the money". Shows the game's upvotes from the last 24 hours.
+ * An upvote for Hot deals: "this deal is worth the money". Shows the game's upvotes from the last 24 hours.
  * Compact (in lists) it is an arrow over the count; `withLabel` (on a game page) is a button with words.
  */
 export function UpvoteButton({ game, withLabel = false }: { game: Game; withLabel?: boolean }) {
@@ -123,7 +123,7 @@ export function UpvoteButton({ game, withLabel = false }: { game: Game; withLabe
     return (
       <button type="button" className="btn upvote-btn" aria-pressed={on} aria-label={label} title="Worth the money? Upvotes count for 24 hours." onClick={click}>
         {icon}
-        {on ? 'Paisa vasool!' : 'Paisa vasool?'}
+        {on ? 'Upvoted' : 'Upvote'}
         {n > 0 && <span className="num upvote-n">{num(n)}</span>}
       </button>
     );

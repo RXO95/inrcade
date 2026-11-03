@@ -4,7 +4,7 @@ import { ArrowBigUp } from 'lucide-react';
 import { splitGiveaways, STORES, type CatalogData, type Deal } from '../lib/catalog';
 import { inr, plural, priceLabel } from '../lib/format';
 import { useSaved } from '../lib/store';
-import { useVotes, vasoolDeals } from '../lib/votes';
+import { useVotes, hotDeals } from '../lib/votes';
 import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, rise, stagger } from '../components/bits';
 import { DealRow } from '../components/DealRow';
@@ -44,15 +44,15 @@ function MiniList({ title, deals, empty, wide = false }: { title: string; deals:
   );
 }
 
-/** The top of Paisa Vasool: the most upvoted deals of the last 24 hours. */
-function VasoolCard({ data }: { data: CatalogData }) {
+/** The top of Hot deals: the most upvoted deals of the last 24 hours. */
+function HotDealsCard({ data }: { data: CatalogData }) {
   const { counts, ready } = useVotes();
-  const top = vasoolDeals(data, counts).slice(0, 4);
+  const top = hotDeals(data, counts).slice(0, 4);
   return (
-    <motion.section className="card span3" variants={rise} aria-labelledby="vasool-h">
+    <motion.section className="card span3" variants={rise} aria-labelledby="hot-h">
       <div className="card-head">
-        <h2 id="vasool-h">Paisa Vasool today</h2>
-        <Link to="/paisa-vasool">See all</Link>
+        <h2 id="hot-h">Hot deals today</h2>
+        <Link to="/hot-deals">See all</Link>
       </div>
       {!ready ? null : top.length === 0 ? (
         <p className="muted">
@@ -203,7 +203,7 @@ function HomeBody({ data }: { data: CatalogData }) {
           )}
         </motion.section>
 
-        <VasoolCard data={data} />
+        <HotDealsCard data={data} />
         <MiniList title="Under ₹500" deals={cheap} empty="Nothing under ₹500 today." />
         {/* The lowest-price list needs a month of history; until then it stays off the page. */}
         {lows.length > 0 && <MiniList title="At their lowest recorded price" deals={lows} empty="" wide />}

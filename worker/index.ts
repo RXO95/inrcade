@@ -2,7 +2,7 @@ import * as api from './api';
 import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
-import { gamePage, genrePage, robots, sitemap, vasoolPage } from './meta';
+import { gamePage, genrePage, robots, sitemap, hotDealsPage } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 import { secure } from './secure';
@@ -83,7 +83,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
   if (game && req.method === 'GET') return gamePage(req, env, game[1]);
   if (pathname === '/genres' && req.method === 'GET') return genrePage(req, env, null);
-  if (pathname === '/paisa-vasool' && req.method === 'GET') return vasoolPage(req, env);
+  if (pathname === '/hot-deals' && req.method === 'GET') return hotDealsPage(req, env);
   const genre = pathname.match(/^\/genre\/([a-z0-9-]+)\/?$/);
   if (genre && req.method === 'GET') return genrePage(req, env, genre[1]);
   if (pathname === '/sitemap.xml') return sitemap(env);

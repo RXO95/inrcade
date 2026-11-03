@@ -1,4 +1,4 @@
-// Paisa Vasool upvote counts from /api/votes, shared by every page. Which games the player upvoted comes with /api/me (store.ts).
+// Upvote counts for Hot deals, from /api/votes, shared by every page. Which games the player upvoted comes with /api/me (store.ts).
 import { useEffect, useSyncExternalStore } from 'react';
 import type { VoteCounts } from '../../shared/types';
 import type { CatalogData, Deal } from './catalog';
@@ -50,7 +50,7 @@ export function useVoteCount(slug: string) {
 }
 
 /** The deals players upvoted in the last 24 hours, most upvotes first. Ties go to the bigger discount. */
-export function vasoolDeals(data: CatalogData, counts: Record<string, number>, keep: Iterable<string> = []) {
+export function hotDeals(data: CatalogData, counts: Record<string, number>, keep: Iterable<string> = []) {
   const slugs = new Set([...Object.keys(counts), ...keep]);
   return [...slugs]
     .map((slug) => data.bySlug.get(slug))

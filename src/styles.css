@@ -580,7 +580,7 @@ img.avatar { object-fit: cover; padding: 0; }
 .import-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .import-form .input { flex: 1 1 240px; min-width: 0; }
 
-/* Paisa Vasool upvotes */
+/* Hot deals upvotes */
 .upvote {
   display: grid; justify-items: center; align-content: center; gap: 1px; width: 40px; height: 44px; flex: none;
   border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1;
