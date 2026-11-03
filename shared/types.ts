@@ -20,6 +20,7 @@ export interface Game {
   developer: string | null;
   year: number | null;
   genres: string[];
+  tags: string[]; // Steam tags that genre pages use (shared/genres.ts), most-voted first
   image: string | null;
   homeStore: StoreId; // the store whose price history the chart shows: Steam, or Epic for Epic-only games
   base: number | null; // home store's regular price, whole rupees
@@ -117,6 +118,20 @@ export interface SteamHit {
   image: string | null;
   price: number | null; // whole rupees on Steam India
   slug: string | null; // set when we already track it
+}
+
+/** What importing a Steam wishlist did. */
+export interface SteamImport {
+  onSteam: number; // games on the Steam wishlist
+  considered: number; // the top of it we looked at (the first 1,000 by the player's ranking)
+  added: number; // newly on the INRcade wishlist
+  alreadyThere: number;
+  newGames: number; // of those, games INRcade didn't track before
+  notSold: number; // not on sale in India yet (unreleased, or not sold here)
+  notGames: number; // free to play, not a game, or no longer on Steam
+  later: number; // past this import's limit; importing again adds them
+  games: Game[]; // the newly tracked games, for the catalogue
+  me: Me;
 }
 
 export const LIMITS = {

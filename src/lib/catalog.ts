@@ -76,6 +76,16 @@ export function loadCatalog(fresh = false) {
     .catch((e: Error) => set({ status: 'error', message: e.message }));
 }
 
+/** Games the API just started tracking (added from search or a Steam wishlist), shown at once without a reload. */
+export function addGames(games: Game[]) {
+  if (state.status !== 'ready' || games.length === 0) return;
+  const fresh = new Map(games.filter((g) => g.offers.length).map((g) => [g.slug, g]));
+  const kept = state.data.games.filter((g) => !fresh.has(g.slug));
+  const all = [...kept, ...fresh.values()];
+  const deals = all.map(dealFor);
+  set({ status: 'ready', data: { ...state.data, games: all, deals, bySlug: new Map(deals.map((d) => [d.game.slug, d])) } });
+}
+
 export function useCatalog(): State & { retry: () => void } {
   useEffect(() => {
     if (!started) loadCatalog();

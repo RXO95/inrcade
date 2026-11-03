@@ -557,3 +557,60 @@ test('loading shows placeholder cards, then fades the covers in', async ({ page 
   await expect(page.getByLabel('Loading prices')).toHaveCount(0);
   await expect(page.locator('.row .cover img[data-loaded="true"]').first()).toBeVisible();
 });
+
+test('genre pages group games by their Steam tags', async ({ page }) => {
+  await page.goto('/genres');
+  await expect(page.getByRole('heading', { level: 1, name: 'Genres' })).toBeVisible();
+  // Only genres with enough games get a tile: six games are Action, one is Horror.
+  await expect(page.getByRole('link', { name: /^Action 6 games/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Horror/ })).toHaveCount(0);
+
+  await page.goto('/genre/roguelike');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Roguelike and roguelite PC games');
+  await expect(page).toHaveTitle('Roguelike and roguelite PC games: prices in India · INRcade');
+  // Most popular first: Hades has far more Steam reviews than Dead Cells.
+  const rows = page.locator('.rows .row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Hades');
+  await page.getByRole('button', { name: /On sale/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/show=sale/);
+
+  // Unknown genres are a not-found page.
+  await page.goto('/genre/not-a-genre');
+  await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();
+});
+
+test('game pages link to their genres, and genre pages have their own search previews', async ({ page, request }) => {
+  await page.goto('/game/hollow-knight');
+  // Older Steam genres and newer tags both count: "Souls-like" links though the tag is spelt differently elsewhere.
+  await page.getByRole('link', { name: 'Metroidvania' }).click();
+  await expect(page).toHaveURL(/\/genre\/metroidvania$/);
+  await expect(page.locator('.rows .row')).toHaveCount(2);
+
+  const html = await (await request.get('/genre/horror')).text();
+  expect(html).toContain('<title>Horror PC games: prices in India · INRcade</title>');
+  expect(html).toContain('<link rel="canonical" href="http://localhost:8788/genre/horror">');
+  const index = await (await request.get('/genres')).text();
+  expect(index).toContain('<title>PC games by genre: prices in India · INRcade</title>');
+
+  // The sitemap lists genres with enough games, and leaves thin ones out.
+  const xml = await (await request.get('/sitemap.xml')).text();
+  expect(xml).toContain('<loc>http://localhost:8788/genres</loc>');
+  expect(xml).toContain('<loc>http://localhost:8788/genre/action</loc>');
+  expect(xml).not.toContain('/genre/horror<');
+});
+
+test('a Steam wishlist import explains links it cannot use', async ({ page }, info) => {
+  await signIn(page, player(info), '/wishlist');
+  await expect(page.getByRole('heading', { name: 'Import your Steam wishlist' })).toBeVisible();
+  await page.getByLabel('Steam profile link').fill('https://example.com/not steam');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText(/Paste your Steam profile link, like steamcommunity\.com\/id\/yourname/).first()).toBeVisible();
+
+  // Signed out, the API refuses outright.
+  const anon = await playwrightRequest.newContext({ baseURL: 'http://localhost:8788' });
+  const res = await anon.post('/api/wishlist/import', { data: { profile: 'gabelogannewell' } });
+  expect(res.status()).toBe(401);
+  await anon.dispose();
+});

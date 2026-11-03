@@ -14,11 +14,13 @@ import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import Cookies from './pages/Cookies';
 import Moderation from './pages/Moderation';
+import Genres, { GenrePage } from './pages/Genres';
 
 const TITLES: Record<string, string> = {
   '/': 'INRcade · PC game prices in India, in rupees',
   '/deals': 'PC game deals in India · INRcade',
   '/free': 'Free PC games to claim now · INRcade',
+  '/genres': 'PC games by genre: prices in India · INRcade',
   '/wishlist': 'Wishlist · INRcade',
   '/alerts': 'Alerts · INRcade',
   '/privacy': 'Privacy Policy · INRcade',
@@ -52,6 +54,8 @@ export default function App() {
             <Route path="/deals" element={<Deals />} />
             <Route path="/game/:slug" element={<GamePage />} />
             <Route path="/free" element={<Free />} />
+            <Route path="/genres" element={<Genres />} />
+            <Route path="/genre/:slug" element={<GenrePage />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/privacy" element={<Privacy />} />

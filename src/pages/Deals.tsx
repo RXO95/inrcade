@@ -1,8 +1,9 @@
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { STORES, type CatalogData, type Deal, type StoreId } from '../lib/catalog';
 import { DealRow } from '../components/DealRow';
 import { CatalogGate } from '../components/Gate';
+import { ShowMore, usePaged } from '../components/ShowMore';
 import { discountPct, inr, steamVerdict } from '../lib/format';
 import { UpdatedNote } from './Home';
 
@@ -16,7 +17,7 @@ const FILTERS: { id: Filter; label: string; test: (d: Deal) => boolean }[] = [
   { id: 'gamepass', label: 'PC Game Pass', test: (d) => d.game.gamePass },
 ];
 
-const SORTS: Record<Sort, { label: string; fn: (a: Deal, b: Deal) => number }> = {
+export const SORTS: Record<Sort, { label: string; fn: (a: Deal, b: Deal) => number }> = {
   pct: { label: 'Biggest discount', fn: (a, b) => b.pct - a.pct || a.best.price - b.best.price },
   price: { label: 'Lowest price', fn: (a, b) => a.best.price - b.best.price },
   rating: { label: 'Best rated', fn: (a, b) => score(b) - score(a) || b.pct - a.pct },
@@ -67,6 +68,8 @@ function DealsBody({ data }: { data: CatalogData }) {
     .filter((d) => !cap || d.best.price <= cap)
     .sort(SORTS[sort].fn);
 
+  const { n, more } = usePaged(params.toString());
+
   const narrowed = [store !== 'any' && `on ${STORES[store as StoreId].name}`, genre !== 'any' && `in ${genre}`, cap > 0 && `at ${inr(cap)} or less`].filter(Boolean).join(' ');
 
   return (
@@ -75,6 +78,9 @@ function DealsBody({ data }: { data: CatalogData }) {
         <div>
           <h1>Deals</h1>
         </div>
+        <Link to="/genres" className="btn">
+          Browse by genre
+        </Link>
       </div>
 
       <LayoutGroup>
@@ -153,7 +159,7 @@ function DealsBody({ data }: { data: CatalogData }) {
         ) : (
           <ul className="rows">
             <AnimatePresence mode="popLayout" initial={false}>
-              {list.map((d, i) => (
+              {list.slice(0, n).map((d, i) => (
                 <DealRow
                   key={d.game.slug}
                   deal={d}
@@ -167,6 +173,7 @@ function DealsBody({ data }: { data: CatalogData }) {
             </AnimatePresence>
           </ul>
         )}
+        <ShowMore shown={Math.min(n, list.length)} total={list.length} onMore={more} />
       </section>
       <UpdatedNote data={data} />
     </>

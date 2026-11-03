@@ -4,11 +4,16 @@
 //  - Epic's catalogue search is behind a bot challenge; only its free-games feed is reachable from a server.
 //  - GOG charges Indian buyers in USD, so its prices are converted with the day's rate and labelled.
 // Checked on 2 Nov 2026:
-//  - Steam's appreviews endpoint redirects to the store's home page; its review histogram answers, with monthly totals.
+//  - Steam's appreviews endpoint redirects to the store's home page.
 //  - Microsoft's product details run to 50 KB a product, too much to fetch for all ~500 Game Pass games, so Game Pass
 //    is matched by product id against the ids found while pricing the game on Microsoft Store.
+// Checked on 3 Nov 2026:
+//  - Steam's store browse API (IStoreBrowseService/GetItems) answers without a key: name, developer, cover, tags and
+//    review score for 100 apps a request. Its search results (filter=topsellers, json=1) rank 6,600 games for India.
+//  - Steam's wishlist API (IWishlistService/GetWishlist) answers without a key for public profiles, and returns an
+//    empty response for private ones.
 
-const UA = 'INRcade price tracker (+https://github.com/)';
+const UA = 'INRcade price tracker (+https://inrcade.in)';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
@@ -100,23 +105,90 @@ export async function steamDetails(appId: number): Promise<SteamDetails | null> 
   };
 }
 
-export interface SteamRating {
-  up: number;
-  down: number;
+/** Games ranked by Steam's India top sellers, 100 from position `start` (0-based). Games only, no DLC. */
+export async function steamTopSellers(start: number): Promise<number[]> {
+  type R = { items?: { logo?: string }[] };
+  const d = await getJson<R>(`https://store.steampowered.com/search/results/?filter=topsellers&cc=in&category1=998&json=1&start=${start}&count=100`);
+  // The list only carries name and capsule picture; the app id is in the picture's path.
+  return (d.items ?? []).map((i) => Number(i.logo?.match(/\/apps\/(\d+)\//)?.[1])).filter((n) => n > 0);
 }
 
-/** Every Steam review's thumbs up or down, summed from Steam's monthly review histogram. Null when the game has none. */
-export async function steamRating(appId: number): Promise<SteamRating | null> {
-  type R = { success: number; results?: { rollups?: { recommendations_up: number; recommendations_down: number }[] } };
-  const d = await getJson<R>(`https://store.steampowered.com/appreviewhistogram/${appId}?l=english&review_score_preference=0`);
-  if (d.success !== 1 || !d.results?.rollups) return null;
-  let up = 0;
-  let down = 0;
-  for (const r of d.results.rollups) {
-    up += r.recommendations_up;
-    down += r.recommendations_down;
+export interface SteamItem {
+  appId: number;
+  title: string;
+  isGame: boolean;
+  free: boolean;
+  developer: string | null;
+  year: number | null;
+  image: string | null;
+  tags: string[]; // names from TAG_NAMES, most-voted first
+  rating: { up: number; down: number } | null;
+}
+
+/**
+ * Name, developer, cover, tags and review score for up to 100 apps in one request (Steam's store browse API).
+ * Apps Steam doesn't know are left out.
+ */
+export async function steamItems(appIds: number[], tagNames: Record<number, string>): Promise<SteamItem[]> {
+  if (appIds.length === 0) return [];
+  type Item = {
+    appid?: number;
+    success?: number;
+    name?: string;
+    type?: number;
+    is_free?: boolean;
+    basic_info?: { developers?: { name: string }[] };
+    release?: { steam_release_date?: number };
+    assets?: { asset_url_format?: string; header?: string };
+    tagids?: number[];
+    reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
+  };
+  const input = {
+    ids: appIds.map((appid) => ({ appid })),
+    context: { language: 'english', country_code: 'IN' },
+    data_request: { include_basic_info: true, include_assets: true, include_tag_count: 20, include_reviews: true, include_release: true },
+  };
+  const d = await getJson<{ response?: { store_items?: Item[] } }>(
+    `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+  );
+  const out: SteamItem[] = [];
+  for (const i of d.response?.store_items ?? []) {
+    if (i.success !== 1 || !i.appid || !i.name) continue;
+    const a = i.assets;
+    const reviews = i.reviews?.summary_filtered;
+    const count = reviews?.review_count ?? 0;
+    const up = Math.round((count * (reviews?.percent_positive ?? 0)) / 100);
+    const released = i.release?.steam_release_date;
+    out.push({
+      appId: i.appid,
+      title: i.name,
+      isGame: i.type === 0,
+      free: !!i.is_free,
+      developer: i.basic_info?.developers?.[0]?.name ?? null,
+      year: released ? new Date(released * 1000).getUTCFullYear() : null,
+      // Newer games keep their pictures under a hashed folder, so the path must come from Steam.
+      image: a?.asset_url_format && a.header ? `https://shared.akamai.steamstatic.com/store_item_assets/${a.asset_url_format.replace('${FILENAME}', a.header)}` : null,
+      tags: (i.tagids ?? []).map((t) => tagNames[t]).filter(Boolean),
+      rating: count > 0 ? { up, down: count - up } : null,
+    });
   }
-  return up + down > 0 ? { up, down } : null;
+  return out;
+}
+
+/** The 64-bit Steam id behind a custom profile name (steamcommunity.com/id/<name>), or null if there's no such profile. */
+export async function steamVanityId(name: string): Promise<string | null> {
+  const res = await fetch(`https://steamcommunity.com/id/${encodeURIComponent(name)}/?xml=1`, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`steamcommunity.com answered ${res.status}`);
+  return (await res.text()).match(/<steamID64>(\d{17})<\/steamID64>/)?.[1] ?? null;
+}
+
+/** App ids on a public Steam wishlist, highest priority first. Empty when the wishlist is private or empty. */
+export async function steamWishlist(steamId: string): Promise<number[]> {
+  type R = { response?: { items?: { appid: number; priority?: number }[] } };
+  const d = await getJson<R>(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${steamId}`);
+  // Priority 0 means "not ranked"; those go after the ranked ones.
+  const rank = (p?: number) => (p ? p : Number.MAX_SAFE_INTEGER);
+  return (d.response?.items ?? []).sort((a, b) => rank(a.priority) - rank(b.priority)).map((i) => i.appid);
 }
 
 export interface SteamSearchHit {

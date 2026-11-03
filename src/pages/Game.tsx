@@ -13,6 +13,7 @@ import { PriceChart, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
 import { toast } from '../components/Toasts';
 import NotFound from './NotFound';
+import { GENRES, inGenre, tagKey } from '../../shared/genres';
 
 type Tab = 'prices' | 'reviews' | 'comments';
 
@@ -181,6 +182,12 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
     .filter((p, i, a) => a.findIndex((q) => q.price === p.price) === i)
     .slice(0, 4);
   const trackedForYear = game.trackedSince && Date.now() - new Date(game.trackedSince).getTime() > 365 * 86400000;
+  // Genre pages this game is on, in the order its Steam tags rank them; a few are enough.
+  const own = [...game.tags, ...game.genres].map(tagKey);
+  const rank = (g: (typeof GENRES)[number]) => Math.min(...g.tags.map((t) => own.indexOf(tagKey(t))).filter((i) => i >= 0));
+  const genres = GENRES.filter((g) => inGenre(game, g))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 4);
 
   const setTab = (t: Tab) => {
     const next = new URLSearchParams(params);
@@ -197,7 +204,24 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
         </motion.div>
         <div style={{ minWidth: 0 }}>
           <h1>{game.title}</h1>
-          <p className="meta">{[game.developer, game.year, game.genres.join(', ')].filter(Boolean).join(' · ')}</p>
+          <p className="meta">
+            {[game.developer, game.year].filter(Boolean).join(' · ')}
+            {genres.length > 0 ? (
+              <>
+                {(game.developer || game.year) && ' · '}
+                {genres.map((g, i) => (
+                  <span key={g.slug}>
+                    {i > 0 && ', '}
+                    <Link to={`/genre/${g.slug}`} className="genre-link">
+                      {g.name}
+                    </Link>
+                  </span>
+                ))}
+              </>
+            ) : (
+              game.genres.length > 0 && `${game.developer || game.year ? ' · ' : ''}${game.genres.join(', ')}`
+            )}
+          </p>
           {(game.rating || game.gamePass) && (
             <p className="facts">
               <SteamScore rating={game.rating} />

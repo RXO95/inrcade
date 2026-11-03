@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Download, Flag, Gift, Heart, House, LogOut, Search, Tag, Trash2 } from 'lucide-react';
+import { Bell, Download, Flag, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
 import type { SteamHit } from '../../shared/types';
 import { api } from '../lib/api';
-import { loadCatalog, splitGiveaways, STORES, useCatalog, type Deal } from '../lib/catalog';
+import { addGames, loadCatalog, splitGiveaways, STORES, useCatalog, type Deal, type Game } from '../lib/catalog';
 import { inr, priceLabel } from '../lib/format';
 import { toast } from './Toasts';
 import { useAlerts } from '../lib/alerts';
@@ -103,8 +103,9 @@ function SearchBox() {
     if (!requireSignIn(`Sign in to start tracking ${o.hit.title}.`)) return;
     setAdding(o.hit.appId);
     try {
-      const { slug } = await api<{ slug: string }>('/api/games/track', { method: 'POST', body: { appId: o.hit.appId } });
-      await loadCatalog(true);
+      const { slug, game } = await api<{ slug: string; game?: Game | null }>('/api/games/track', { method: 'POST', body: { appId: o.hit.appId } });
+      if (game) addGames([game]);
+      else await loadCatalog(true);
       close();
       navigate(`/game/${slug}`);
       toast(`Now tracking ${o.hit.title}`);
@@ -351,6 +352,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <NavItem to="/" icon={<House size={17} />} label="Home" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/deals" icon={<Tag size={17} />} label="Deals" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/free" icon={<Gift size={17} />} label="Free games" count={liveFree} hovered={hovered} setHovered={setHovered} />
+          <NavItem to="/genres" icon={<Shapes size={17} />} label="Genres" hovered={hovered} setHovered={setHovered} />
           <div className="nav-group">Yours</div>
           <NavItem to="/wishlist" icon={<Heart size={17} />} label="Wishlist" count={wishCount} hovered={hovered} setHovered={setHovered} />
           <NavItem to="/alerts" icon={<Bell size={17} />} label="Alerts" count={unread.length} hovered={hovered} setHovered={setHovered} />

@@ -1,38 +1,41 @@
-import { LIMITS, type Catalog, type Comment, type Game, type Giveaway, type Me, type Offer, type PricePoint, type Review, type StoreId } from '../shared/types';
+import { TAG_NAMES } from '../shared/genres';
+import { parseSteamProfile, PROFILE_HELP } from '../shared/steam';
+import { LIMITS, type Catalog, type Comment, type Game, type Giveaway, type Me, type Offer, type PricePoint, type Review, type SteamImport, type StoreId } from '../shared/types';
 import { REPORTS_TO_HIDE } from '../shared/policy';
 import { currentUser, recordConsent, requireUser } from './auth';
-import { normalizeTitle, steamDetails, steamSearch } from './fetchers/sources';
+import { normalizeTitle, steamDetails, steamItems, steamPrices, steamSearch, steamVanityId, steamWishlist, type SteamItem } from './fetchers/sources';
 import { assertSameOrigin, HttpError, json, readJson, type Env } from './http';
 import { isModerator } from './moderation';
-import { linkSteam, priceStatements, slugify, titlesWithoutSteam } from './refresh';
+import { insertSteamItem, linkSteam, priceStatements, slugify, titlesWithoutSteam } from './refresh';
 
 // ---------- catalogue (public) ----------
 
-interface GameRow { slug: string; steam_app_id: number | null; title: string; developer: string | null; year: number | null; genres: string; image: string | null; gog_checked_at: string | null; ms_checked_at: string | null; steam_checked_at: string | null; home_store: StoreId; steam_up: number | null; steam_down: number | null; game_pass: number }
+interface GameRow { slug: string; steam_app_id: number | null; title: string; developer: string | null; year: number | null; genres: string; image: string | null; gog_checked_at: string | null; ms_checked_at: string | null; steam_checked_at: string | null; home_store: StoreId; steam_up: number | null; steam_down: number | null; game_pass: number; tags: string | null; low_price: number | null; low_date: string | null; tracked_since: string | null }
 interface OfferRow { game_slug: string; store: StoreId; price: number; base: number; currency: 'INR' | 'USD'; price_minor: number | null; url: string; ends_at: string | null; updated_at: string }
 
-export async function catalog(env: Env) {
-  const [games, offers, lows, firsts, giveaways, meta] = await env.DB.batch([
-    env.DB.prepare('SELECT slug, steam_app_id, title, developer, year, genres, image, gog_checked_at, ms_checked_at, steam_checked_at, home_store, steam_up, steam_down, game_pass FROM games'),
+/** Every priced game, or only those in `slugs` (with no giveaways). */
+export async function buildCatalog(env: Env, slugs?: string[]): Promise<Catalog> {
+  // With slugs: only those games. json_each keeps it to one bound parameter however many there are.
+  const only = slugs ? 'WHERE slug IN (SELECT value FROM json_each(?1))' : '';
+  const onlyOffers = slugs ? 'AND game_slug IN (SELECT value FROM json_each(?1))' : '';
+  const bind = (q: D1PreparedStatement) => (slugs ? q.bind(JSON.stringify(slugs)) : q);
+  const [games, offers, giveaways, meta] = await env.DB.batch([
+    bind(
+      env.DB.prepare(
+        `SELECT slug, steam_app_id, title, developer, year, genres, tags, image, gog_checked_at, ms_checked_at, steam_checked_at, home_store,
+           steam_up, steam_down, game_pass, low_price, low_date, tracked_since FROM games ${only}`,
+      ),
+    ),
     // Epic prices come from a rotating feed; one not seen for 10 days may have changed, so it is left out.
-    env.DB.prepare(
-      `SELECT game_slug, store, price, base, currency, price_minor, url, ends_at, updated_at FROM offers
-       WHERE store != 'epic' OR updated_at > datetime('now', '-10 days')`,
+    bind(
+      env.DB.prepare(
+        `SELECT game_slug, store, price, base, currency, price_minor, url, ends_at, updated_at FROM offers
+         WHERE (store != 'epic' OR updated_at > datetime('now', '-10 days')) ${onlyOffers}`,
+      ),
     ),
-    // Lowest home-store price in the last year, and the first day it was seen at that price.
-    env.DB.prepare(
-      `WITH home AS (
-         SELECT h.game_slug, h.date, h.price FROM price_history h JOIN games g ON g.slug = h.game_slug AND h.store = g.home_store
-         WHERE h.date >= date('now', '-365 days'))
-       SELECT home.game_slug, home.price, MIN(home.date) AS date FROM home
-       JOIN (SELECT game_slug, MIN(price) AS p FROM home GROUP BY game_slug) m ON m.game_slug = home.game_slug AND m.p = home.price
-       GROUP BY home.game_slug`,
-    ),
-    env.DB.prepare(
-      `SELECT h.game_slug, MIN(h.date) AS first FROM price_history h JOIN games g ON g.slug = h.game_slug AND h.store = g.home_store GROUP BY h.game_slug`,
-    ),
-    env.DB.prepare(`SELECT id, store, title, game_slug, image, url, worth, starts_at, ends_at FROM giveaways WHERE ends_at > ? ORDER BY starts_at`).bind(
+    env.DB.prepare(`SELECT id, store, title, game_slug, image, url, worth, starts_at, ends_at FROM giveaways WHERE ends_at > ? AND ? ORDER BY starts_at`).bind(
       new Date(Date.now() - 30 * 86400000).toISOString(),
+      slugs ? 0 : 1,
     ),
     env.DB.prepare(`SELECT key, value FROM meta WHERE key IN ('refreshed_at', 'usd_inr')`),
   ]);
@@ -53,8 +56,6 @@ export async function catalog(env: Env) {
     });
     offersBy.set(o.game_slug, list);
   }
-  const lowBy = new Map((lows.results as { game_slug: string; price: number; date: string }[]).map((l) => [l.game_slug, { price: l.price, date: l.date }]));
-  const firstBy = new Map((firsts.results as { game_slug: string; first: string }[]).map((f) => [f.game_slug, f.first]));
   const m = new Map((meta.results as { key: string; value: string }[]).map((r) => [r.key, r.value]));
 
   const list: Game[] = [];
@@ -69,12 +70,13 @@ export async function catalog(env: Env) {
       developer: g.developer,
       year: g.year,
       genres: JSON.parse(g.genres) as string[],
+      tags: g.tags ? (JSON.parse(g.tags) as string[]) : [],
       image: g.image,
       homeStore: g.home_store,
       base: home?.base ?? gameOffers[0].base,
       offers: gameOffers,
-      low: lowBy.get(g.slug) ?? null,
-      trackedSince: firstBy.get(g.slug) ?? null,
+      low: g.low_price != null && g.low_date ? { price: g.low_price, date: g.low_date } : null,
+      trackedSince: g.tracked_since,
       gogChecked: g.gog_checked_at != null,
       msChecked: g.ms_checked_at != null,
       steamChecked: g.steam_app_id != null || g.steam_checked_at != null,
@@ -101,8 +103,51 @@ export async function catalog(env: Env) {
       }),
     ),
   };
-  // Prices change at most every 30 minutes; let browsers and Cloudflare's edge reuse this briefly.
-  return json(body, { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=120' } });
+  return body;
+}
+
+const SNAPSHOT = 'catalog.json.gz';
+
+/**
+ * Builds the catalogue and stores it gzipped in KV, so a visit costs one KV read instead of a database query and
+ * a few milliseconds of CPU per game. The fetcher calls this after every run; adding games calls it too.
+ */
+export async function saveCatalog(env: Env) {
+  const body = await buildCatalog(env);
+  if (!env.CATALOG) return body;
+  const gz = await new Response(new Blob([JSON.stringify(body)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  await env.CATALOG.put(SNAPSHOT, gz);
+  await env.DB.prepare(`INSERT INTO meta (key, value) VALUES ('catalog_saved_at', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
+    .bind(new Date().toISOString())
+    .run();
+  return body;
+}
+
+/**
+ * After a player adds games: save the catalogue unless it was saved in the last two minutes (KV allows 1,000 writes
+ * a day on the free plan). The player's own page shows the new games straight away from the API's answer, and the
+ * fetcher's next run saves whatever was skipped.
+ */
+export async function saveCatalogSoon(env: Env) {
+  const last = (await env.DB.prepare(`SELECT value FROM meta WHERE key = 'catalog_saved_at'`).first<{ value: string }>())?.value;
+  if (last && Date.now() - Date.parse(last) < 120_000) return;
+  await saveCatalog(env);
+}
+
+export async function catalog(req: Request, env: Env) {
+  // Prices change at most every 30 minutes; browsers may reuse this for a minute.
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' };
+  let gz = env.CATALOG ? await env.CATALOG.get(SNAPSHOT, { type: 'arrayBuffer' }) : null;
+  if (!gz) {
+    // First visit after a deploy to a fresh namespace, or no KV (some local setups): build it now.
+    const body = await saveCatalog(env);
+    return json(body, { headers: { 'Cache-Control': headers['Cache-Control'] } });
+  }
+  // Send it as stored when the browser takes gzip (they all do); unzip for anything that doesn't.
+  if ((req.headers.get('Accept-Encoding') ?? '').includes('gzip')) {
+    return new Response(gz, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
+  }
+  return new Response(new Response(gz).body!.pipeThrough(new DecompressionStream('gzip')), { headers });
 }
 
 export async function history(env: Env, slug: string) {
@@ -118,10 +163,14 @@ export async function history(env: Env, slug: string) {
 // ---------- the signed-in person ----------
 
 export async function me(req: Request, env: Env) {
+  return json(await meBody(req, env));
+}
+
+async function meBody(req: Request, env: Env): Promise<Me> {
   const session = await currentUser(req, env);
   const user = session ? { id: session.id, name: session.name, avatar: session.avatar } : null;
   const body: Me = { user, termsVersion: session?.termsVersion ?? null, wishlist: {}, freeAlerts: false, readAlerts: [], moderator: isModerator(env, session?.sub) };
-  if (!user) return json(body);
+  if (!user) return body;
   const [wish, prefs, reads] = await env.DB.batch([
     env.DB.prepare('SELECT game_slug, target, alerts, added_at FROM wishlist WHERE user_id = ?').bind(user.id),
     env.DB.prepare('SELECT free_alerts FROM users WHERE id = ?').bind(user.id),
@@ -132,7 +181,7 @@ export async function me(req: Request, env: Env) {
   }
   body.freeAlerts = !!(prefs.results[0] as { free_alerts: number } | undefined)?.free_alerts;
   body.readAlerts = (reads.results as { alert_id: string }[]).map((r) => r.alert_id);
-  return json(body);
+  return body;
 }
 
 async function assertGame(env: Env, slug: string) {
@@ -341,7 +390,7 @@ export async function trackGame(req: Request, env: Env) {
   const sameTitle = (await titlesWithoutSteam(env)).get(normalizeTitle(d.title));
   if (sameTitle) {
     await env.DB.batch([linkSteam(env, sameTitle, appId!), ...priceStatements(env, sameTitle, 'steam', steamPrice)]);
-    return json({ slug: sameTitle });
+    return tracked(env, sameTitle);
   }
 
   let slug = slugify(d.title);
@@ -353,7 +402,132 @@ export async function trackGame(req: Request, env: Env) {
     ).bind(slug, appId, d.title, d.developer, d.year, JSON.stringify(d.genres), d.image, user.id),
     ...priceStatements(env, slug, 'steam', steamPrice),
   ]);
-  return json({ slug }, { status: 201 });
+  return tracked(env, slug, 201);
+}
+
+/** The game as the catalogue shows it, so the page can add it without reloading the whole catalogue. */
+async function tracked(env: Env, slug: string, status = 200) {
+  await saveCatalogSoon(env);
+  const game = (await buildCatalog(env, [slug])).games[0] ?? null;
+  return json({ slug, game }, { status });
+}
+
+// ---------- importing a Steam wishlist ----------
+
+const IMPORT_EVERY_MINUTES = 10;
+const IMPORT_NEW_MAX = 200; // games we don't track yet, added per import (two store-browse requests, four price requests)
+const IMPORT_CONSIDER = 1000; // the top of the player's own ranking; some wishlists run to tens of thousands
+
+/** Adds the games on a public Steam wishlist to the player's wishlist, tracking and pricing any we don't have yet. */
+export async function importSteamWishlist(req: Request, env: Env) {
+  assertSameOrigin(req, env);
+  const user = await requireUser(req, env);
+  const { profile } = await readJson<{ profile?: string }>(req);
+  const who = typeof profile === 'string' ? parseSteamProfile(profile) : null;
+  if (!who) throw new HttpError(400, PROFILE_HELP);
+
+  const last = (await env.DB.prepare('SELECT steam_import_at AS at FROM users WHERE id = ?').bind(user.id).first<{ at: string | null }>())?.at;
+  const wait = last ? IMPORT_EVERY_MINUTES - Math.floor((Date.now() - Date.parse(last.replace(' ', 'T') + 'Z')) / 60000) : 0;
+  if (wait > 0) throw new HttpError(429, `You imported a few minutes ago. Try again in ${wait} ${wait === 1 ? 'minute' : 'minutes'}.`);
+  await env.DB.prepare(`UPDATE users SET steam_import_at = datetime('now') WHERE id = ?`).bind(user.id).run();
+
+  let appIds: number[];
+  try {
+    const steamId = 'id' in who ? who.id : await steamVanityId(who.name);
+    if (!steamId) throw new HttpError(404, `There's no Steam profile at steamcommunity.com/id/${'name' in who ? who.name : ''}. Check the link.`);
+    appIds = await steamWishlist(steamId);
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(502, 'Steam isn’t answering right now. Try again in a minute.');
+  }
+  if (appIds.length === 0) {
+    throw new HttpError(400, 'That wishlist is empty or private. In Steam, open your profile’s Privacy Settings, set “Game details” to Public, then try again.');
+  }
+  const onSteam = appIds.length;
+  appIds = appIds.slice(0, IMPORT_CONSIDER);
+
+  const known = new Map(
+    (
+      await env.DB.prepare('SELECT slug, steam_app_id AS id FROM games WHERE steam_app_id IN (SELECT value FROM json_each(?))')
+        .bind(JSON.stringify(appIds))
+        .all<{ slug: string; id: number }>()
+    ).results.map((r) => [r.id, r.slug]),
+  );
+  const unknown = appIds.filter((id) => !known.has(id));
+  const tryNow = unknown.slice(0, IMPORT_NEW_MAX);
+
+  // New games: details from Steam, then a price; only games Steam sells in India are added.
+  let items: SteamItem[] = [];
+  try {
+    for (let i = 0; i < tryNow.length; i += 100) items.push(...(await steamItems(tryNow.slice(i, i + 100), TAG_NAMES)));
+  } catch {
+    throw new HttpError(502, 'Steam isn’t answering right now. Try again in a minute.');
+  }
+  const notGames = tryNow.length - items.filter((i) => i.isGame && !i.free).length;
+  items = items.filter((i) => i.isGame && !i.free);
+  const prices = new Map<number, { price: number; base: number }>();
+  for (let i = 0; i < items.length; i += 50) {
+    for (const p of await steamPrices(items.slice(i, i + 50).map((x) => x.appId))) prices.set(p.appId, p);
+  }
+  const sold = items.filter((i) => prices.has(i.appId));
+
+  // Slugs: same as the fetcher's, with the app id added when the title's slug is taken.
+  const wanted = sold.map((i) => slugify(i.title));
+  const taken = new Set(
+    (await env.DB.prepare('SELECT slug FROM games WHERE slug IN (SELECT value FROM json_each(?))').bind(JSON.stringify(wanted)).all<{ slug: string }>()).results.map(
+      (r) => r.slug,
+    ),
+  );
+  const unlinked = await titlesWithoutSteam(env);
+  const stmts: D1PreparedStatement[] = [];
+  const added: string[] = [];
+  for (const [n, i] of sold.entries()) {
+    const p = prices.get(i.appId)!;
+    const epicOnly = unlinked.get(normalizeTitle(i.title));
+    const slug = epicOnly ?? (taken.has(wanted[n]) || added.includes(wanted[n]) ? `${wanted[n]}-${i.appId}` : wanted[n]);
+    stmts.push(epicOnly ? linkSteam(env, slug, i.appId) : insertSteamItem(env, i, { addedBy: user.id, slug })!);
+    stmts.push(
+      ...priceStatements(env, slug, 'steam', {
+        price: Math.round(p.price / 100),
+        base: Math.round(p.base / 100),
+        currency: 'INR',
+        priceMinor: p.price,
+        baseMinor: p.base,
+        url: `https://store.steampowered.com/app/${i.appId}/`,
+      }),
+    );
+    stmts.push(env.DB.prepare(`UPDATE games SET steam_checked_at = datetime('now') WHERE slug = ?`).bind(slug));
+    added.push(slug);
+  }
+
+  // Everything goes on the wishlist with alerts on and no target; games already there are left as they are.
+  const onList = [...known.values(), ...added];
+  const wishStart = stmts.length;
+  for (const slug of onList) {
+    stmts.push(env.DB.prepare('INSERT INTO wishlist (user_id, game_slug, target, alerts) VALUES (?, ?, NULL, 1) ON CONFLICT DO NOTHING').bind(user.id, slug));
+  }
+  let newOnWishlist = 0;
+  for (let i = 0; i < stmts.length; i += 90) {
+    const results = await env.DB.batch(stmts.slice(i, i + 90));
+    results.forEach((r, j) => {
+      if (i + j >= wishStart) newOnWishlist += r.meta.changes ?? 0;
+    });
+  }
+
+  if (added.length) await saveCatalogSoon(env);
+  const body: SteamImport = {
+    onSteam,
+    considered: appIds.length,
+    added: newOnWishlist,
+    alreadyThere: onList.length - newOnWishlist,
+    newGames: added.length,
+    notSold: items.length - sold.length,
+    notGames,
+    later: unknown.length - tryNow.length,
+    games: added.length ? (await buildCatalog(env, added)).games : [],
+    me: await meBody(req, env),
+  };
+  return json(body);
 }
 
 // ---------- deleting what you posted, and your account ----------

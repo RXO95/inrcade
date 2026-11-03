@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { STORES, type CatalogData, type Deal } from '../lib/catalog';
+import type { SteamImport } from '../../shared/types';
+import { parseSteamProfile, PROFILE_HELP } from '../../shared/steam';
+import { api } from '../lib/api';
+import { addGames, STORES, type CatalogData, type Deal } from '../lib/catalog';
 import { DealRow } from '../components/DealRow';
 import { inr, priceLabel } from '../lib/format';
-import { actions, useSaved, type WishItem } from '../lib/store';
+import { actions, applyMe, requireSignIn, useSaved, type WishItem } from '../lib/store';
+import { toast } from '../components/Toasts';
 import { Cover, WishButton } from '../components/bits';
 import { CatalogGate } from '../components/Gate';
 import { SignInButton } from '../components/Shell';
@@ -56,6 +60,77 @@ function Status({ deal, item }: { deal: Deal; item: WishItem }) {
         <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: progress }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
       </div>
     </div>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What an import did, in a sentence or two. */
+function importSummary(r: SteamImport) {
+  const head = r.added
+    ? `Added ${plural(r.added, 'game', 'games')} from Steam to your wishlist${r.newGames ? `, ${r.newGames} of them new to INRcade` : ''}.`
+    : 'Everything on your Steam wishlist that we can price is already here.';
+  const rest = [
+    r.alreadyThere > 0 && `${r.alreadyThere} ${r.alreadyThere === 1 ? 'was' : 'were'} already on it`,
+    r.notSold > 0 && `${r.notSold} ${r.notSold === 1 ? "isn't" : "aren't"} on sale in India yet`,
+    r.notGames > 0 && `${r.notGames} ${r.notGames === 1 ? 'is' : 'are'} free to play, not a game, or gone from Steam`,
+    r.later > 0 && `${r.later} more will come in if you import again in 10 minutes`,
+    r.onSteam > r.considered && `we looked at the top ${r.considered.toLocaleString('en-IN')} of your ${r.onSteam.toLocaleString('en-IN')} by your Steam ranking`,
+  ].filter(Boolean);
+  return rest.length ? `${head} ${rest.join('; ')}.` : head;
+}
+
+function SteamImportCard({ spaced = true }: { spaced?: boolean }) {
+  const [profile, setProfile] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!profile.trim() || !requireSignIn('Sign in to import your Steam wishlist.')) return;
+    if (!parseSteamProfile(profile)) {
+      setDone(PROFILE_HELP);
+      return;
+    }
+    setBusy(true);
+    setDone(null);
+    try {
+      const r = await api<SteamImport>('/api/wishlist/import', { method: 'POST', body: { profile } });
+      addGames(r.games);
+      applyMe(r.me);
+      setDone(importSummary(r));
+      setProfile('');
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card" aria-labelledby="steam-import-h" style={spaced ? { marginTop: 'var(--gap)' } : undefined}>
+      <div className="card-head">
+        <h2 id="steam-import-h">Import your Steam wishlist</h2>
+      </div>
+      <form className="import-form" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor="steam-profile">
+          Steam profile link
+        </label>
+        <input
+          id="steam-profile"
+          className="input"
+          placeholder="steamcommunity.com/id/yourname…"
+          autoComplete="off"
+          spellCheck={false}
+          value={profile}
+          onChange={(e) => setProfile(e.target.value)}
+        />
+        <button type="submit" className="btn btn-primary" disabled={busy || !profile.trim()}>
+          {busy ? 'Importing…' : 'Import'}
+        </button>
+      </form>
+      <p className="muted small" style={{ marginTop: 10 }} aria-live="polite">
+        {done ?? 'Paste your Steam profile link. Your wishlist must be public: in Steam, Privacy Settings → Game details → Public. We add its games here with price alerts on, and never sign in to Steam.'}
+      </p>
+    </section>
   );
 }
 
@@ -122,6 +197,11 @@ function WishlistBody({ data }: { data: CatalogData }) {
                 ))}
             </ul>
           </section>
+          {user && (
+            <div className="span6">
+              <SteamImportCard spaced={false} />
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -186,6 +266,7 @@ function WishlistBody({ data }: { data: CatalogData }) {
               </ul>
             )}
           </section>
+          <SteamImportCard />
         </>
       )}
     </>

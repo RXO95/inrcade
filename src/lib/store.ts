@@ -42,6 +42,9 @@ export function useSaved<T>(select: (s: Saved) => T): T {
 
 export const getSaved = () => state;
 
+/** The server's latest copy of the player's saved data (after a change made elsewhere, like a Steam import). */
+export const applyMe = (me: Me) => set({ ...me });
+
 /** A stable empty list for selectors, so useSyncExternalStore sees the same value between renders. */
 export const NONE: never[] = [];
 

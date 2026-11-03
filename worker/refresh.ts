@@ -1,12 +1,13 @@
 // The scheduled fetcher. The work is split across three cron schedules (wrangler.jsonc) so each run stays
 // small for the Workers free plan: 50 outgoing requests and about 10 ms of CPU per run.
-//   steam    every 30 min   Steam prices in batches, and a few Steam ratings
+//   steam    every 30 min   Steam prices in batches; details, tags and ratings for 100 games
 //   gog      every 30 min   a dozen GOG lookups (offset by 10 minutes)
 //   microsoft every 30 min  a few Microsoft Store lookups (offset by 25 minutes), and the PC Game Pass list once a day
-//   discover every 2 hours  exchange rate, new games from Steam's featured lists, their details, Epic giveaways,
+//   discover every 2 hours  exchange rate, new games from Steam's featured lists and India top sellers, Epic giveaways,
 //                           and Steam lookups for games first seen on Epic
 // Epic prices arrive separately from a GitHub Action (worker/ingest.ts).
-import { epicGiveaways, gamePassIds, gogLookup, msLookup, normalizeTitle, steamDetails, steamFeatured, steamPrices, steamRating, steamSearch, usdToInr } from './fetchers/sources';
+import { TAG_NAMES } from '../shared/genres';
+import { epicGiveaways, gamePassIds, gogLookup, msLookup, normalizeTitle, steamFeatured, steamItems, steamPrices, steamSearch, steamTopSellers, usdToInr, type SteamItem } from './fetchers/sources';
 import { nowIso, today, type Env } from './http';
 
 const STEAM_BATCH = 50;
@@ -14,10 +15,12 @@ const STEAM_BATCHES_PER_RUN = 10; // up to 500 games a run
 const GOG_PER_RUN = 12;
 const MS_PER_RUN = 8; // two requests each
 const STEAM_LINK_PER_RUN = 8;
-const DETAILS_PER_RUN = 20;
-const RATINGS_PER_RUN = 12; // each game's rating is refreshed weekly
+const ITEMS_PER_RUN = 100; // one Steam store-browse request: details, tags and rating; each game is refreshed weekly
 const GAME_PASS_MIN = 100; // a shorter list means the feed broke; keep yesterday's
-const DISCOVER_MAX_GAMES = 2000; // stop adding Steam specials past this many tracked games
+const DISCOVER_MAX_GAMES = 4000; // stop adding new games past this many tracked games
+const TOP_SELLER_PAGES = 4; // 100 games a page, each discover run
+const TOP_SELLER_DEPTH = 3000; // how far down Steam's India top sellers to go before starting again from the top
+const SKIP_MAX = 3000; // top sellers we looked at and won't track (free to play), remembered so they aren't fetched again
 
 async function getMeta(env: Env, key: string) {
   return (await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(key).first<{ value: string }>())?.value ?? null;
@@ -56,7 +59,41 @@ export function priceStatements(
       `DELETE FROM price_history WHERE game_slug = ?1 AND store = ?2 AND date = ?3
        AND (SELECT price FROM price_history WHERE game_slug = ?1 AND store = ?2 AND date < ?3 ORDER BY date DESC LIMIT 1) = ?4`,
     ).bind(slug, store, today(), o.price),
+    // The game's lowest home-store price in the last year and the first day at it, kept here so the catalogue never scans history.
+    env.DB.prepare(
+      `UPDATE games SET tracked_since = COALESCE(tracked_since, (SELECT MIN(date) FROM price_history WHERE game_slug = ?1 AND store = ?2)),
+         low_price = l.price, low_date = l.date
+       FROM (SELECT m.price, (SELECT MIN(date) FROM price_history WHERE game_slug = ?1 AND store = ?2 AND date >= date('now', '-365 days') AND price = m.price) AS date
+             FROM (SELECT MIN(price) AS price FROM price_history WHERE game_slug = ?1 AND store = ?2 AND date >= date('now', '-365 days')) m) l
+       WHERE games.slug = ?1 AND games.home_store = ?2
+         AND (games.tracked_since IS NULL OR games.low_price IS NOT l.price OR games.low_date IS NOT l.date)`,
+    ).bind(slug, store),
   ];
+}
+
+/** A game from Steam's store browse API, ready to insert; null for free-to-play games and anything that isn't a game. */
+export function insertSteamItem(env: Env, i: SteamItem, extra: { addedBy?: number; slug?: string } = {}) {
+  if (!i.isGame || i.free) return null;
+  // Without a chosen slug, a taken one gets the app id on the end.
+  return env.DB.prepare(
+    `INSERT INTO games (slug, steam_app_id, title, developer, year, genres, tags, image, steam_up, steam_down, rating_at, details_at, added_by)
+     VALUES (CASE WHEN ?12 IS NULL AND EXISTS (SELECT 1 FROM games WHERE slug = ?1) THEN ?1 || '-' || ?2 ELSE ?1 END, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+       datetime('now'), datetime('now'), ?11)
+     ON CONFLICT DO NOTHING`,
+  ).bind(
+    extra.slug ?? slugify(i.title),
+    i.appId,
+    i.title,
+    i.developer,
+    i.year,
+    JSON.stringify(i.tags.slice(0, 3)),
+    JSON.stringify(i.tags),
+    i.image,
+    i.rating?.up ?? null,
+    i.rating?.down ?? null,
+    extra.addedBy ?? null,
+    extra.slug ?? null,
+  );
 }
 
 /** Games we track without a Steam app id (added from Epic's feed), by normalised title. */
@@ -75,7 +112,6 @@ export interface RefreshReport {
   steamLinked: number;
   msChecked: number;
   msFound: number;
-  ratings: number;
   gamePass: number | null;
   details: number;
   gogChecked: number;
@@ -98,7 +134,7 @@ export function tasksFor(cron: string): Task[] {
 }
 
 export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<RefreshReport> {
-  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, ratings: 0, gamePass: null, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
+  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, gamePass: null, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
   /** Runs one step when its task is due (`null`: every run), recording failures instead of stopping. */
   const attempt = async (task: Task | null, what: string, fn: () => Promise<void>) => {
     if (task && !tasks.includes(task)) return;
@@ -145,6 +181,41 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     }
   });
 
+  // 2b. Steam's India top sellers, a few hundred places a run, so the catalogue covers what people buy.
+  await attempt('discover', 'steam top sellers', async () => {
+    const count = (await env.DB.prepare('SELECT COUNT(*) AS n FROM games').first<{ n: number }>())!.n;
+    if (count >= DISCOVER_MAX_GAMES) return;
+    const start = Number(await getMeta(env, 'top_sellers_at')) || 0;
+    const ranked: number[] = [];
+    for (let p = 0; p < TOP_SELLER_PAGES; p++) ranked.push(...(await steamTopSellers(start + p * 100)));
+    const next = ranked.length === 0 || start + TOP_SELLER_PAGES * 100 >= TOP_SELLER_DEPTH ? 0 : start + TOP_SELLER_PAGES * 100;
+
+    const skip: number[] = JSON.parse((await getMeta(env, 'top_sellers_skip')) ?? '[]');
+    const unknown = (
+      await env.DB.prepare(
+        `SELECT value AS id FROM json_each(?1) WHERE value NOT IN (SELECT steam_app_id FROM games WHERE steam_app_id IS NOT NULL)
+           AND value NOT IN (SELECT value FROM json_each(?2))`,
+      )
+        .bind(JSON.stringify(ranked), JSON.stringify(skip))
+        .all<{ id: number }>()
+    ).results.map((r) => r.id);
+
+    const stmts: D1PreparedStatement[] = [setMeta(env, 'top_sellers_at', String(next))];
+    const unlinked = await titlesWithoutSteam(env);
+    for (let i = 0; i < unknown.length; i += 100) {
+      for (const item of await steamItems(unknown.slice(i, i + 100), TAG_NAMES)) {
+        const epicOnly = unlinked.get(normalizeTitle(item.title));
+        const insert = epicOnly ? linkSteam(env, epicOnly, item.appId) : insertSteamItem(env, item);
+        if (insert) {
+          stmts.push(insert);
+          report.discovered++;
+        } else skip.push(item.appId);
+      }
+    }
+    stmts.push(setMeta(env, 'top_sellers_skip', JSON.stringify(skip.slice(-SKIP_MAX))));
+    await env.DB.batch(stmts);
+  });
+
   // 3. Steam prices, in batches, oldest-updated first.
   await attempt('steam', 'steam prices', async () => {
     const rows = (
@@ -180,37 +251,41 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     }
   });
 
-  // 4. Fill developer, year and genres for newly discovered games.
-  await attempt('discover', 'steam details', async () => {
-    const rows = (await env.DB.prepare('SELECT slug, steam_app_id AS appId FROM games WHERE details_at IS NULL AND steam_app_id IS NOT NULL LIMIT ?').bind(DETAILS_PER_RUN).all<{ slug: string; appId: number }>()).results;
-    for (const r of rows) {
-      const d = await steamDetails(r.appId);
-      await env.DB.prepare(`UPDATE games SET developer = ?, year = ?, genres = ?, image = COALESCE(?, image), details_at = datetime('now') WHERE slug = ?`)
-        .bind(d?.developer ?? null, d?.year ?? null, JSON.stringify(d?.genres ?? []), d?.image ?? null, r.slug)
-        .run();
-      report.details++;
-    }
-  });
-
-  // 4b. Steam ratings, a few a run: never-fetched first, then any older than a week.
-  await attempt('steam', 'steam ratings', async () => {
+  // 4. Details, tags and Steam rating, 100 games in one request: new games first, then any not refreshed for a week.
+  await attempt('steam', 'steam details', async () => {
     const rows = (
       await env.DB.prepare(
-        `SELECT slug, steam_app_id AS appId FROM games WHERE steam_app_id IS NOT NULL AND (rating_at IS NULL OR rating_at < datetime('now', '-7 days'))
-         ORDER BY rating_at IS NOT NULL, rating_at LIMIT ?`,
+        `SELECT slug, steam_app_id AS appId FROM games WHERE steam_app_id IS NOT NULL
+           AND (details_at IS NULL OR tags IS NULL OR rating_at IS NULL OR rating_at < datetime('now', '-7 days'))
+         ORDER BY details_at IS NOT NULL, tags IS NOT NULL, rating_at LIMIT ?`,
       )
-        .bind(RATINGS_PER_RUN)
+        .bind(ITEMS_PER_RUN)
         .all<{ slug: string; appId: number }>()
     ).results;
-    const stmts = [];
-    for (const r of rows) {
-      const rating = await steamRating(r.appId);
-      stmts.push(
-        env.DB.prepare(`UPDATE games SET steam_up = ?, steam_down = ?, rating_at = datetime('now') WHERE slug = ?`).bind(rating?.up ?? null, rating?.down ?? null, r.slug),
-      );
-      report.ratings++;
-    }
-    if (stmts.length) await env.DB.batch(stmts);
+    if (!rows.length) return;
+    const items = new Map((await steamItems(rows.map((r) => r.appId), TAG_NAMES)).map((i) => [i.appId, i]));
+    await env.DB.batch(
+      rows.map((r) => {
+        const i = items.get(r.appId);
+        // Steam's own genres (from older details) stay; games without any take their top tags.
+        return env.DB.prepare(
+          `UPDATE games SET developer = COALESCE(developer, ?1), year = COALESCE(year, ?2), image = COALESCE(?3, image), tags = ?4,
+             genres = CASE WHEN genres = '[]' THEN ?5 ELSE genres END, steam_up = ?6, steam_down = ?7,
+             rating_at = datetime('now'), details_at = COALESCE(details_at, datetime('now'))
+           WHERE slug = ?8`,
+        ).bind(
+          i?.developer ?? null,
+          i?.year ?? null,
+          i?.image ?? null,
+          JSON.stringify(i?.tags ?? []),
+          JSON.stringify(i?.tags.slice(0, 3) ?? []),
+          i?.rating?.up ?? null,
+          i?.rating?.down ?? null,
+          r.slug,
+        );
+      }),
+    );
+    report.details = rows.length;
   });
 
   // 5. GOG: look up a few games a run, never-checked first, then the stalest.

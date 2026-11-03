@@ -2,7 +2,7 @@ import * as api from './api';
 import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
-import { gamePage, robots, sitemap } from './meta';
+import { gamePage, genrePage, robots, sitemap } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 import { secure } from './secure';
@@ -11,7 +11,7 @@ type Handler = (req: Request, env: Env, params: string[]) => Promise<Response>;
 
 // [method, path pattern, handler]. Patterns capture one path segment per group.
 const routes: [string, RegExp, Handler][] = [
-  ['GET', /^\/api\/catalog$/, (_r, env) => api.catalog(env)],
+  ['GET', /^\/api\/catalog$/, (r, env) => api.catalog(r, env)],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/history$/, (_r, env, [slug]) => api.history(env, slug)],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (_r, env, [slug]) => api.listReviews(env, slug)],
   ['POST', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (r, env, [slug]) => api.postReview(r, env, slug)],
@@ -28,6 +28,7 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/reports$/, (r, env) => api.report(r, env)],
   ['GET', /^\/api\/mod\/reports$/, (r, env) => reportQueue(r, env)],
   ['POST', /^\/api\/mod\/(review|comment)\/(\d+)$/, (r, env, [kind, id]) => moderate(r, env, kind, Number(id))],
+  ['POST', /^\/api\/wishlist\/import$/, (r, env) => api.importSteamWishlist(r, env)],
   ['PUT', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.putWish(r, env, slug)],
   ['DELETE', /^\/api\/wishlist\/([a-z0-9-]+)$/, (r, env, [slug]) => api.deleteWish(r, env, slug)],
   ['PUT', /^\/api\/prefs$/, (r, env) => api.putPrefs(r, env)],
@@ -49,7 +50,9 @@ const routes: [string, RegExp, Handler][] = [
     /^\/api\/dev\/refresh$/,
     async (_r, env) => {
       if (env.DEV_REFRESH !== '1') throw new HttpError(404, 'Not found.');
-      return json(await refresh(env));
+      const report = await refresh(env);
+      await api.saveCatalog(env);
+      return json(report);
     },
   ],
 ];
@@ -76,6 +79,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
   if (game && req.method === 'GET') return gamePage(req, env, game[1]);
+  if (pathname === '/genres' && req.method === 'GET') return genrePage(req, env, null);
+  const genre = pathname.match(/^\/genre\/([a-z0-9-]+)\/?$/);
+  if (genre && req.method === 'GET') return genrePage(req, env, genre[1]);
   if (pathname === '/sitemap.xml') return sitemap(env);
   if (pathname === '/robots.txt') return robots(env);
   if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
@@ -96,10 +102,13 @@ export default {
   async scheduled(event, env, ctx) {
     const tasks = tasksFor(event.cron);
     ctx.waitUntil(
-      refresh(env, tasks).then((r) => {
-        if (r.errors.length) console.warn('refresh finished with errors', tasks, r);
-        else console.log('refresh', tasks, r);
-      }),
+      refresh(env, tasks)
+        .then(async (r) => {
+          if (r.errors.length) console.warn('refresh finished with errors', tasks, r);
+          else console.log('refresh', tasks, r);
+          await api.saveCatalog(env);
+        })
+        .catch((e) => console.error('saving the catalogue failed', e)),
     );
   },
 } satisfies ExportedHandler<Env>;

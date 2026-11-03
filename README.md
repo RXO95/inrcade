@@ -11,24 +11,29 @@ One Cloudflare Worker does everything, on the free plan:
 
 | Store | What we get | How |
 |---|---|---|
-| Steam | INR price and regular price for every tracked game; new games from Steam's India specials | `appdetails?cc=in`, `featuredcategories?cc=in` |
+| Steam | INR price and regular price for every tracked game; new games from Steam's India specials and its top 3,000 sellers in India | `appdetails?cc=in`, `featuredcategories?cc=in`, store search (`filter=topsellers`) |
 | GOG | Price for games sold on GOG, found by exact title | `catalog.gog.com` with `countryCode=IN`. GOG charges Indian buyers in **USD**, so the site shows the dollar price and a rupee estimate marked ≈, at the day's rate from open.er-api.com |
 | Epic | INR prices for the ~150–350 games Epic is featuring (sales, top sellers, new releases), with sale end dates; free giveaways | Epic's public storefront feed and free-games feed for India. Its store search is bot-protected and is not used. The storefront feed is 1.7 MB, so a GitHub Action fetches it and posts the prices to the Worker (`scripts/epic-feed.mjs`) |
 | Microsoft Store | INR prices for the PC version, with sale end dates, found by exact title | Microsoft's public store catalogue for India (`displaycatalog.mp.microsoft.com`) |
-| Steam ratings | Each game's share of positive Steam reviews, refreshed weekly, shown in Steam's own words (Very Positive, Mixed…) | Steam's review histogram (`appreviewhistogram`), summed; its `appreviews` endpoint redirects servers away |
+| Steam details | Developer, year, cover, the tags genre pages use, and the share of positive Steam reviews (shown in Steam's own words: Very Positive, Mixed…), 100 games a request, refreshed weekly | Steam's store browse API (`IStoreBrowseService/GetItems`); its `appreviews` endpoint redirects servers away |
+| Steam wishlists | The games on a player's public Steam wishlist, when they import it | `IWishlistService/GetWishlist`; a custom profile name is turned into a Steam id from the profile's XML |
 | PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
 
 History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
 
 IsThereAnyDeal's API would add more stores, but its terms forbid sites that compete with it, which a price-comparison site does.
 
-The catalogue grows two ways: the fetcher adds games from Steam's India specials, top sellers and new releases, and signed-in players can add any Steam game from search (20 a day each). Free-to-play games, soundtracks and DLC are refused, because there's no game price to track.
+The catalogue grows three ways: the fetcher works down Steam's India top sellers (400 places every 2 hours, to the top 3,000, then starts again) and picks up its specials and new releases; signed-in players can add any Steam game from search (20 a day each); and importing a Steam wishlist adds its games (200 new ones an import). Free-to-play games, soundtracks and DLC are refused, because there's no game price to track. The fetcher stops adding games at 4,000.
+
+Visits don't query the database for the catalogue: after every fetcher run the Worker builds it once, gzips it, and keeps it in a KV namespace (`CATALOG`), which each visit reads. Each game's lowest price is kept on the game as prices are written, so building the catalogue never scans price history.
 
 ## What players can do
 
 - Compare Steam and GOG prices in rupees, with a Steam price history chart
 - See each game's Steam rating and whether it's included with PC Game Pass
 - Filter deals by store, genre, price ceiling or Game Pass, and sort by discount, price, rating or name
+- Browse genre pages (`/genres`, `/genre/horror` …) built from Steam's player tags, each with its own search title and description
+- Import a public Steam wishlist into their INRcade wishlist, with price alerts on
 - Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free
 - Review games (one review each, editable) and discuss them in threaded comments
 - Delete their own reviews and comments, or their whole account (menu under their picture)
@@ -56,7 +61,7 @@ npm test                # Playwright, desktop and phone, on a throwaway database
 1. **Log in:** `npx wrangler login`
 2. **Create the database:** `npx wrangler d1 create gaminginr`, then paste the printed `database_id` into `wrangler.jsonc`.
 3. **Create the tables:** `npm run db:migrate:remote`
-4. **Deploy:** `npm run deploy`. The live site is **https://inrcade.in**: the domain is a zone in the same Cloudflare account, and `routes` in `wrangler.jsonc` attaches it (and www) to the Worker. `APP_URL` must match; any other address (www, `gaminginr.<you>.workers.dev`) redirects there. Without a domain, remove `routes` and set `APP_URL` to the workers.dev address the deploy prints.
+4. **Deploy:** `npm run deploy`. The first deploy creates the `CATALOG` KV namespace and writes its id into `wrangler.jsonc`. The live site is **https://inrcade.in**: the domain is a zone in the same Cloudflare account, and `routes` in `wrangler.jsonc` attaches it (and www) to the Worker. `APP_URL` must match; any other address (www, `gaminginr.<you>.workers.dev`) redirects there. Without a domain, remove `routes` and set `APP_URL` to the workers.dev address the deploy prints.
 5. **Google sign-in:**
    - In Google Cloud Console, go to APIs & Services, then Credentials.
    - Create an OAuth client ID of type *Web application*.
@@ -89,7 +94,7 @@ Every response also gets security headers from `worker/secure.ts`: a Content Sec
 
 Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
 
-Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1, and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
+Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1 with 5 million rows read and 100,000 written a day, 1,000 KV writes a day (the catalogue is saved about 150 times a day), and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day.
 
 **Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `shared/policy.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
 
@@ -106,5 +111,7 @@ Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, st
 | `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
 | `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
 | `shared/types.ts` | API shapes, used by both sides |
+| `shared/genres.ts` | Genre pages and the Steam tags behind them |
+| `worker/secure.ts` | Security headers on every response |
 | `src/lib/catalog.ts`, `src/lib/store.ts` | The site's data and session layers |
 | `PRODUCT.md` | Product brief used by the impeccable design skill |

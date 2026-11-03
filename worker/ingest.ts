@@ -2,6 +2,7 @@
 // Epic's storefront feed is 1.7 MB: too much to parse inside the free plan's CPU budget, so the
 // Action fetches and trims it (scripts/epic-feed.mjs) and sends only the prices here.
 import { normalizeTitle } from './fetchers/sources';
+import { saveCatalog } from './api';
 import { HttpError, json, readJson, type Env } from './http';
 import { priceStatements, slugify } from './refresh';
 
@@ -89,5 +90,6 @@ export async function ingestEpic(req: Request, env: Env) {
   await env.DB.prepare(`INSERT INTO meta (key, value) VALUES ('epic_ingested_at', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
     .bind(new Date().toISOString())
     .run();
+  await saveCatalog(env);
   return json({ received: offers.length, priced: valid.length, matched, created });
 }

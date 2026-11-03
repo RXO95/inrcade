@@ -26,7 +26,14 @@ function policy(secure: boolean) {
 
 /** Security headers on every response. */
 export function secure(res: Response, env: Env): Response {
-  const out = new Response(res.body, res);
+  // Our own responses can be changed in place (copying would lose a pre-compressed body's encoding);
+  // fetched ones, like static files and redirects, have read-only headers and are copied.
+  let out = res;
+  try {
+    res.headers.set('X-Content-Type-Options', 'nosniff');
+  } catch {
+    out = new Response(res.body, res);
+  }
   const h = out.headers;
   const https = env.APP_URL.startsWith('https://');
   h.set('Content-Security-Policy', policy(https));

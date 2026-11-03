@@ -20,6 +20,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // The catalogue, built by the fetcher and stored gzipped, so visits don't each query the database (worker/api.ts).
+  "kv_namespaces": [{ "binding": "CATALOG" }],
   // The fetcher, split so each run stays inside free-plan limits (worker/refresh.ts maps each one to its task).
   "triggers": { "crons": ["*/30 * * * *", "10,40 * * * *", "25,55 * * * *", "20 */2 * * *"] },
   "vars": {

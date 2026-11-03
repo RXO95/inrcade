@@ -49,3 +49,18 @@ INSERT INTO price_history (game_slug, store, date, price) VALUES
 UPDATE games SET steam_up = 296116, steam_down = 6710, rating_at = datetime('now'), game_pass = 1 WHERE slug = 'hades';
 UPDATE games SET steam_up = 9400, steam_down = 380, rating_at = datetime('now') WHERE slug = 'hollow-knight';
 UPDATE games SET steam_up = 120, steam_down = 80, rating_at = datetime('now') WHERE slug = 'dead-cells';
+
+-- Steam tags, for genre pages: six games share Action, enough for it to be listed.
+UPDATE games SET tags = '["Action","Roguelike","Roguelite","Indie","Hack and Slash"]' WHERE slug = 'hades';
+UPDATE games SET tags = '["Metroidvania","Platformer","Souls-like","Action","Indie"]' WHERE slug = 'hollow-knight';
+UPDATE games SET tags = '["Roguelite","Metroidvania","Action","Indie"]' WHERE slug = 'dead-cells';
+UPDATE games SET tags = '["Open World","RPG","Sci-fi","Action"]' WHERE slug = 'cyberpunk-2077';
+UPDATE games SET tags = '["Souls-like","RPG","Open World","Action","Fantasy"]' WHERE slug = 'elden-ring';
+UPDATE games SET tags = '["Horror","Story Rich","Action"]' WHERE slug = 'alan-wake-2';
+
+-- The stored lows the fetcher keeps (as migration 0008 fills them for existing games).
+UPDATE games SET tracked_since = (SELECT MIN(date) FROM price_history h WHERE h.game_slug = games.slug AND h.store = games.home_store);
+UPDATE games SET low_price = (
+  SELECT MIN(price) FROM price_history h WHERE h.game_slug = games.slug AND h.store = games.home_store AND h.date >= date('now', '-365 days'));
+UPDATE games SET low_date = (
+  SELECT MIN(date) FROM price_history h WHERE h.game_slug = games.slug AND h.store = games.home_store AND h.date >= date('now', '-365 days') AND h.price = games.low_price);
