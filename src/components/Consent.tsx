@@ -176,7 +176,7 @@ export function CookieNotice() {
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         >
           <p>
-            We use only essential cookies: one keeps you signed in. No ads, no analytics, no tracking. <Link to="/cookies">Cookie policy</Link>
+            We use only essential cookies: one keeps you signed in. No ad, analytics or tracking cookies. <Link to="/cookies">Cookie policy</Link>
           </p>
           <button type="button" className="btn btn-primary btn-sm" onClick={dismiss}>
             Got it
