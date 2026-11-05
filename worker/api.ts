@@ -40,7 +40,7 @@ const CHUNK = 1000;
 
 /** The catalogue as JSON text: every priced game, or only those in `slugs` (then with no giveaways). */
 export async function catalogJson(env: Env, slugs?: string[]): Promise<string> {
-  const range = (await env.DB.prepare('SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM games').first<{ lo: number | null; hi: number | null }>())!;
+  const range = (await env.DB.prepare('SELECT (SELECT MIN(rowid) FROM games) AS lo, (SELECT MAX(rowid) FROM games) AS hi').first<{ lo: number | null; hi: number | null }>())!;
   const lo = range.lo ?? 0;
   const hi = range.hi ?? -1;
   const chunks: D1PreparedStatement[] = [];
@@ -83,8 +83,8 @@ const SNAPSHOT = 'catalog.json';
 
 /**
  * Builds the catalogue and stores it in KV, so a visit costs one KV read instead of a database query.
- * Cloudflare compresses it on the way to the browser. The fetcher calls this after its Steam and discovery runs;
- * adding games calls it too.
+ * Cloudflare compresses it on the way to the browser. The fetcher calls this once an hour and after Epic prices
+ * arrive; adding games calls it too. A build reads about 6 rows a game, so it is the fetcher's biggest cost in D1.
  */
 export async function saveCatalog(env: Env) {
   const text = await catalogJson(env);
@@ -109,7 +109,7 @@ export async function saveCatalogSoon(env: Env) {
 }
 
 export async function catalog(env: Env) {
-  // Prices change at most every 30 minutes; browsers may reuse this for a minute.
+  // The catalogue changes about once an hour; browsers may reuse this for a minute.
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' };
   // Streamed straight from KV; the first visit after a deploy to a fresh namespace builds it.
   const stored = env.CATALOG ? await env.CATALOG.get(SNAPSHOT, { type: 'stream' }) : null;

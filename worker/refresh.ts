@@ -28,6 +28,9 @@ async function getMeta(env: Env, key: string) {
 const setMeta = (env: Env, key: string, value: string) =>
   env.DB.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(key, value);
 
+/** About how many games we track. The highest rowid reads one row; COUNT(*) reads every game, and D1 bills rows read. */
+const trackedGames = async (env: Env) => (await env.DB.prepare('SELECT MAX(rowid) AS n FROM games').first<{ n: number | null }>())?.n ?? 0;
+
 export const slugify = (t: string) =>
   normalizeTitle(t)
     .replace(/ /g, '-')
@@ -157,8 +160,7 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
 
   // 2. Discover games Steam features for India: specials, top sellers, new releases.
   await attempt('discover', 'steam featured', async () => {
-    const count = (await env.DB.prepare('SELECT COUNT(*) AS n FROM games').first<{ n: number }>())!.n;
-    if (count >= DISCOVER_MAX_GAMES) return;
+    if ((await trackedGames(env)) >= DISCOVER_MAX_GAMES) return;
     const specials = await steamFeatured();
     const known = new Set(
       (await env.DB.prepare(`SELECT steam_app_id AS id FROM games WHERE steam_app_id IN (${specials.map(() => '?').join(',') || 'NULL'})`).bind(...specials.map((s) => s.appId)).all<{ id: number }>()).results.map((r) => r.id),
@@ -183,8 +185,7 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
 
   // 2b. Steam's India top sellers, a few hundred places a run, so the catalogue covers what people buy.
   await attempt('discover', 'steam top sellers', async () => {
-    const count = (await env.DB.prepare('SELECT COUNT(*) AS n FROM games').first<{ n: number }>())!.n;
-    if (count >= DISCOVER_MAX_GAMES) return;
+    if ((await trackedGames(env)) >= DISCOVER_MAX_GAMES) return;
     const start = Number(await getMeta(env, 'top_sellers_at')) || 0;
     const ranked: number[] = [];
     for (let p = 0; p < TOP_SELLER_PAGES; p++) ranked.push(...(await steamTopSellers(start + p * 100)));
@@ -348,6 +349,7 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
 
   // 5c. Microsoft Store: a few lookups a run, never-checked first, then the stalest.
   await attempt('microsoft', 'microsoft', async () => {
+    const onGamePass = new Set<string>(JSON.parse((await getMeta(env, 'game_pass_ids')) ?? '[]'));
     const rows = (
       await env.DB.prepare(
         `SELECT slug, title FROM games WHERE ms_checked_at IS NULL OR ms_checked_at < datetime('now', '-1 day')
@@ -361,10 +363,8 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
       const { match: m, family } = await msLookup(r.title);
       const stmts = [
         env.DB.prepare(
-          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'),
-             game_pass = EXISTS (SELECT 1 FROM json_each(?2) f JOIN json_each(COALESCE((SELECT value FROM meta WHERE key = 'game_pass_ids'), '[]')) p ON p.value = f.value)
-           WHERE slug = ?3`,
-        ).bind(m?.id ?? '', JSON.stringify(family), r.slug),
+          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'), game_pass = ?3 WHERE slug = ?4`,
+        ).bind(m?.id ?? '', JSON.stringify(family), family.some((id) => onGamePass.has(id)) ? 1 : 0, r.slug),
       ];
       if (m) {
         report.msFound++;
@@ -394,8 +394,13 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     await env.DB.batch([
       setMeta(env, 'game_pass_ids', JSON.stringify(ids)),
       setMeta(env, 'game_pass_day', today()),
+      // Flips only the games that changed. The inner query runs once; checking each game against the whole list read
+      // every game times every listed id, about 2 million rows a day.
       env.DB.prepare(
-        `UPDATE games SET game_pass = EXISTS (SELECT 1 FROM json_each(COALESCE(games.ms_family, json_array(games.ms_id))) f JOIN json_each(?) p ON p.value = f.value)`,
+        `UPDATE games SET game_pass = 1 - game_pass
+         WHERE game_pass != (slug IN (
+           SELECT g.slug FROM games g, json_each(COALESCE(g.ms_family, json_array(g.ms_id))) f
+           WHERE f.value IN (SELECT value FROM json_each(?))))`,
       ).bind(JSON.stringify(ids)),
     ]);
     report.gamePass = ids.length;

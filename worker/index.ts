@@ -118,8 +118,9 @@ export default {
         .then(async (r) => {
           if (r.errors.length) console.warn('refresh finished with errors', tasks, r);
           else console.log('refresh', tasks, r);
-          // Steam runs (every 30 minutes) save the catalogue, picking up what the GOG and Microsoft runs found in between.
-          if (tasks.includes('steam') || tasks.includes('discover')) await api.saveCatalog(env);
+          // The Steam run on the hour saves the catalogue, picking up what the other runs found in between. Hourly is
+          // plenty: a run reprices about an eighth of the games, and each save reads about 6 rows a game from D1.
+          if (tasks.includes('steam') && new Date(event.scheduledTime).getUTCMinutes() === 0) await api.saveCatalog(env);
           if (tasks.includes('discover')) await api.pruneVotes(env);
         })
         .catch((e) => console.error('saving the catalogue failed', e)),

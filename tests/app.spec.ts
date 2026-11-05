@@ -528,6 +528,8 @@ test('search engines get a sitemap of every priced game', async ({ request }) =>
   expect(await robots.text()).toMatch(/Allow: \/api\/catalog\n[\s\S]*Disallow: \/api\//);
   const map = await request.get('/sitemap.xml');
   expect(map.headers()['content-type']).toContain('application/xml');
+  // Crawlers ask often and building it reads every game, so it is served from the cache for hours.
+  expect(map.headers()['cache-control']).toContain('max-age=21600');
   const xml = await map.text();
   expect(xml).toContain('<loc>http://localhost:8788/game/hades</loc>');
   expect(xml).toContain('<loc>http://localhost:8788/privacy</loc>');

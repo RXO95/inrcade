@@ -192,7 +192,7 @@ function HomeBody({ data }: { data: CatalogData }) {
           {drops.length === 0 ? (
             <div className="empty" style={{ paddingTop: 0 }}>
               <h3>No discounts in our list today</h3>
-              <p>Prices refresh every 30 minutes. Set a target price on your wishlist and we’ll flag the drop for you.</p>
+              <p>Prices refresh every hour. Set a target price on your wishlist and we’ll flag the drop for you.</p>
             </div>
           ) : (
             <motion.ul className="rows" variants={stagger} {...(entrance ? { initial: entrance, whileInView: 'show', viewport: { once: true, margin: '-40px' } } : {})}>
@@ -216,7 +216,7 @@ function HomeBody({ data }: { data: CatalogData }) {
 
 export function UpdatedNote({ data }: { data: CatalogData }) {
   const at = data.updatedAt ? new Date(data.updatedAt) : null;
-  // The fetcher runs every 30 minutes; three hours without a run means something is wrong upstream.
+  // The catalogue is saved hourly; three hours without a save means something is wrong upstream.
   const stale = !at || Date.now() - at.getTime() > 3 * 3600_000;
   return (
     <p className="note">

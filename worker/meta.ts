@@ -96,6 +96,11 @@ const PAGES = ['/', '/deals', '/hot-deals', '/free', '/genres', '/privacy', '/te
 
 /** Every page search engines should know about, including each priced game. */
 export async function sitemap(env: Env): Promise<Response> {
+  // Building it reads every game and offer, and crawlers ask often, so each Cloudflare location keeps a copy for 6 hours.
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request(new URL('/sitemap.xml', env.APP_URL));
+  const hit = await cache.match(key);
+  if (hit) return hit;
   const games = await env.DB.prepare(
     `SELECT g.slug, MAX(o.updated_at) AS updated FROM games g JOIN offers o ON o.game_slug = g.slug GROUP BY g.slug ORDER BY g.slug`,
   ).all<{ slug: string; updated: string }>();
@@ -106,7 +111,9 @@ export async function sitemap(env: Env): Promise<Response> {
     ...games.results.map((g) => `<url><loc>${url(`/game/${g.slug}`)}</loc><lastmod>${g.updated.slice(0, 10)}</lastmod></url>`),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
-  return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  const res = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
+  await cache.put(key, res.clone());
+  return res;
 }
 
 /** Points crawlers at the sitemap. Pages need the catalogue and game APIs to render, so crawlers may read those. */

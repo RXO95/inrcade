@@ -140,7 +140,7 @@ function FreeBody({ data }: { data: CatalogData }) {
           </motion.section>
         )}
       </motion.div>
-      <p className="note">Giveaways come from Epic's free-games feed for India and refresh every 30 minutes.</p>
+      <p className="note">Giveaways come from Epic's free-games feed for India and refresh every few hours.</p>
     </>
   );
 }
