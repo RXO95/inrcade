@@ -2,6 +2,10 @@
 
 PC game prices in Indian rupees, with price history, price alerts, free-game alerts, a wishlist, reviews and comments.
 
+**Live at [inrcade.in](https://inrcade.in).** Created by **Rakshit Kumar**. Screenshots and a project overview are in [RXO95/inrcade](https://github.com/RXO95/inrcade).
+
+© 2026 Rakshit Kumar. All rights reserved. You're welcome to read and learn from this code. Please ask before reusing it: [rakshitkumar.dev@gmail.com](mailto:rakshitkumar.dev@gmail.com).
+
 One Cloudflare Worker does everything, on the free plan:
 - serves the React site (`src/`) as static files
 - answers the API (`worker/`), with data in a D1 database (`migrations/`)
