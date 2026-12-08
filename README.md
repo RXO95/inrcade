@@ -1,122 +1,99 @@
+<div align="center">
+
 # INRcade
 
-PC game prices in Indian rupees, with price history, price alerts, free-game alerts, a wishlist, reviews and comments.
+**PC game prices in Indian rupees, compared across Steam, Epic Games Store, GOG and Microsoft Store.**
 
-**Live at [inrcade.in](https://inrcade.in).** Created by **Rakshit Kumar**. Screenshots and a project overview are in [RXO95/inrcade](https://github.com/RXO95/inrcade).
+[**inrcade.in**](https://inrcade.in) · Live since November 2026 · Built and run by one developer
 
-© 2026 Rakshit Kumar. All rights reserved. You're welcome to read and learn from this code. Please ask before reusing it: [rakshitkumar.dev@gmail.com](mailto:rakshitkumar.dev@gmail.com).
+![INRcade home page](docs/screenshots/desktop-home.png)
 
-One Cloudflare Worker does everything, on the free plan:
-- serves the React site (`src/`) as static files
-- answers the API (`worker/`), with data in a D1 database (`migrations/`)
-- runs the price fetcher every 30 minutes (`worker/refresh.ts`)
+</div>
 
-## Where prices come from
+> How to run, test and deploy it, and where everything is in the code: [DEVELOPMENT.md](DEVELOPMENT.md).
 
-| Store | What we get | How |
-|---|---|---|
-| Steam | INR price and regular price for every tracked game; new games from Steam's India specials and its top 3,000 sellers in India | `appdetails?cc=in`, `featuredcategories?cc=in`, store search (`filter=topsellers`) |
-| GOG | Price for games sold on GOG, found by exact title | `catalog.gog.com` with `countryCode=IN`. GOG charges Indian buyers in **USD**, so the site shows the dollar price and a rupee estimate marked ≈, at the day's rate from open.er-api.com |
-| Epic | INR prices for the ~150–350 games Epic is featuring (sales, top sellers, new releases), with sale end dates; free giveaways | Epic's public storefront feed and free-games feed for India. Its store search is bot-protected and is not used. The storefront feed is 1.7 MB, so a GitHub Action fetches it and posts the prices to the Worker (`scripts/epic-feed.mjs`) |
-| Microsoft Store | INR prices for the PC version, with sale end dates, found by exact title | Microsoft's public store catalogue for India (`displaycatalog.mp.microsoft.com`) |
-| Steam details | Developer, year, cover, the tags genre pages use, and the share of positive Steam reviews (shown in Steam's own words: Very Positive, Mixed…), 100 games a request, refreshed weekly | Steam's store browse API (`IStoreBrowseService/GetItems`); its `appreviews` endpoint redirects servers away |
-| Steam wishlists | The games on a player's public Steam wishlist, when they import it | `IWishlistService/GetWishlist`; a custom profile name is turned into a Steam id from the profile's XML |
-| PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
+## The problem
 
-History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
+Indian PC gamers pay in rupees, but no store shows you the others. Steam and Epic sell in INR, GOG charges Indian buyers in US dollars, and the Microsoft Store has its own regional prices and PC Game Pass. Price trackers built for the US or Europe show the wrong currency and the wrong deals. INRcade answers one question: **where is this game cheapest for me today, and is now a good time to buy?**
 
-IsThereAnyDeal's API would add more stores, but its terms forbid sites that compete with it, which a price-comparison site does.
+## What it does
 
-The catalogue grows three ways: the fetcher works down Steam's India top sellers (400 places every 2 hours, to the top 3,000, then starts again) and picks up its specials and new releases; signed-in players can add any Steam game from search (20 a day each); and importing a Steam wishlist adds its games (200 new ones an import). Free-to-play games, soundtracks and DLC are refused, because there's no game price to track. The fetcher stops adding games at 4,000.
+- **Compares four stores in rupees.** GOG's dollar prices are converted at the day's exchange rate and marked as estimates.
+- **Tracks over 4,000 games automatically.** The catalogue grows by itself from Steam's India top sellers, specials and new releases. Players can also add any Steam game.
+- **Keeps a price history** for each game, and marks a price as the lowest recorded once there is enough history to say so.
+- **Price alerts and a wishlist.** Players set the price they'd pay and get an alert when a game reaches it or goes free. A public Steam wishlist can be imported in one step.
+- **Hot deals:** players upvote deals worth the money, and the page ranks them by upvotes from the last 24 hours. A vote stops counting when the sale ends.
+- **Free games:** current and upcoming Epic giveaways, with a countdown.
+- **Community:** reviews, threaded comments, and reporting of fake or abusive posts. Three reports hide a post until a moderator reviews it.
+- **Discovery:** filters by store, genre, price and PC Game Pass, plus genre pages built from Steam's player tags and Steam review scores on every game.
+- **Sign in with Google**, export your data, or delete your account in one step.
+- **Works as an app:** responsive design, installable on Android and iOS, with link previews that show the game, its rupee price and its cover when shared on WhatsApp.
 
-Visits don't query the database for the catalogue: after each Steam and discovery run, D1 writes the whole catalogue as JSON with its JSON functions (so it costs the Worker almost no CPU), and the Worker keeps it in a KV namespace (`CATALOG`), which each visit streams; Cloudflare compresses it on the way out. Each game's lowest price is kept on the game as prices are written, so building the catalogue never scans price history.
-
-## What players can do
-
-- Compare Steam and GOG prices in rupees, with a Steam price history chart
-- See each game's Steam rating and whether it's included with PC Game Pass
-- Filter deals by store, genre, price ceiling or Game Pass, and sort by discount, sale ending soonest, price, rating or name; sales ending within three days say so in the list
-- Upvote a deal that's worth the money: **Hot deals** (`/hot-deals`, and a card on the home page) ranks games by upvotes from the last 24 hours. A vote stops counting after a day, or once the best price is more than 5% above what it was when the player voted (the sale ended). Signed-in players only, 60 votes an hour; counts are cached at Cloudflare's edge for 30 seconds, and votes are deleted after 30 days
-- Browse genre pages (`/genres`, `/genre/horror` …) built from Steam's player tags, each with its own search title and description
-- Import a public Steam wishlist into their INRcade wishlist, with price alerts on
-- Keep a wishlist with target prices, and get alerts on the bell and Alerts page when a price is reached or a game goes free
-- Review games (one review each, editable) and discuss them in threaded comments
-- Delete their own reviews and comments, or their whole account (menu under their picture)
-- Report a review or comment as fake, spam or abusive; three reports hide it until a moderator keeps or removes it at `/moderation`
-- Share a game: links show the game, its rupee price and cover in WhatsApp and other apps
-- Install the site as an app on Android or iOS (Add to Home Screen)
-
-## Run it locally
-
-```bash
-npm install
-npm run db:migrate      # creates the local D1 database with the starting 24 games
-npm run dev             # site on http://localhost:5173, Worker on :8787
-npm run refresh         # in another terminal: fetch real prices now
-```
-
-Locally, **Sign in** logs you in as "Dev player" without Google (`DEV_LOGIN=1` in `.dev.vars`). Production never has this switch.
-
-```bash
-npm test                # Playwright, desktop and phone, on a throwaway database (tests/fixtures.sql)
-```
-
-## Deploy free on Cloudflare
-
-1. **Log in:** `npx wrangler login`
-2. **Create the database:** `npx wrangler d1 create gaminginr`, then paste the printed `database_id` into `wrangler.jsonc`.
-3. **Create the tables:** `npm run db:migrate:remote`
-4. **Deploy:** `npm run deploy`. The first deploy creates the `CATALOG` KV namespace and writes its id into `wrangler.jsonc`. The live site is **https://inrcade.in**: the domain is a zone in the same Cloudflare account, and `routes` in `wrangler.jsonc` attaches it (and www) to the Worker. `APP_URL` must match; any other address (www, `gaminginr.<you>.workers.dev`) redirects there. Without a domain, remove `routes` and set `APP_URL` to the workers.dev address the deploy prints.
-5. **Google sign-in:**
-   - In Google Cloud Console, go to APIs & Services, then Credentials.
-   - Create an OAuth client ID of type *Web application*.
-   - Add the authorised redirect URI `https://<your address>/api/auth/google/callback`.
-   - Configure the OAuth consent screen (External, with the app name and your email).
-   - Then run:
-     ```bash
-     npx wrangler secret put GOOGLE_CLIENT_ID
-     npx wrangler secret put GOOGLE_CLIENT_SECRET
-     ```
-   Until these are set, the site works for browsing, and Sign in tells people it isn't switched on yet.
-6. **Prices:** the cron fills Steam, GOG and Microsoft prices within 30 minutes. Watch it with `npx wrangler tail`.
-7. **Epic prices:**
-   - Make up a long random secret and give it to the Worker: `npx wrangler secret put INGEST_SECRET`.
-   - Push this folder to a GitHub repository.
-   - Under Settings → Secrets and variables → Actions, add `INRCADE_URL` (your address) and `INGEST_SECRET` (the same value).
-   - The *Epic prices* workflow runs every 3 hours. Run it once by hand from the Actions tab.
-
-   Locally: `INRCADE_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
-8. **Moderators:**
-   - Sign in on the live site.
-   - From the menu under your picture, choose **Download my data**, and copy `googleAccountId` from the file.
-   - Run `npx wrangler secret put MODERATORS` and paste it. To add several moderators, separate their IDs with commas.
-
-   **Moderation** then appears in your account menu. Everyone else gets a 404 there. Locally, "Dev player" is a moderator (`.dev.vars`).
-
-**Visit counts:** in the Cloudflare dashboard, open Analytics & Logs → Web Analytics → Add a site, enter the domain, and choose automatic setup. Cloudflare then adds its cookieless beacon to every page itself; the Content Security Policy in `worker/secure.ts` allows it.
-
-Every response also gets security headers from `worker/secure.ts`: a Content Security Policy, HSTS, and protection against framing and MIME sniffing. A new script, font or API host has to be added to that policy, or browsers will block it.
-
-Search engines find the site through `/robots.txt` and `/sitemap.xml`, which lists every priced game. Once it is live, add the site in Google Search Console and submit the sitemap.
-
-Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, styles and fonts are free; page loads and API calls count), 5 GB in D1 with 5 million rows read and 100,000 written a day, 1,000 KV writes a day (the catalogue is saved about 30 times a day), and 50 outgoing requests and about 10 ms of CPU per run. The fetcher is split across four schedules to stay inside them: Steam prices, GOG lookups and Microsoft lookups each every 30 minutes, and discovery (new games, Steam lookups for Epic games, Epic giveaways) every 2 hours. GitHub Actions is free for this: about 4 minutes a day. Rows read is the tightest limit: the catalogue is saved hourly rather than every 30 minutes because each save reads about 6 rows a game, and any query that scans `games` runs up the count, so check `npx wrangler d1 info gaminginr` after adding one.
-
-**Before you submit the Google consent screen:** set `CONTACT_EMAIL` in `shared/policy.ts` to an inbox you read. The privacy page shows it, and Google asks for a privacy policy URL: use `https://<your address>/privacy`.
-
-## Where things are
-
-| | |
+| Deals | A game page |
 |---|---|
-| `worker/index.ts` | Routes, and the cron entry point |
-| `worker/api.ts` | Catalogue, history, wishlist, prefs, alerts, reviews, comments |
-| `worker/auth.ts` | Google sign-in (OAuth with PKCE) and cookie sessions |
-| `worker/meta.ts` | Per-game share previews (title, price, image), sitemap.xml and robots.txt |
-| `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
-| `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
-| `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
-| `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
-| `shared/types.ts` | API shapes, used by both sides |
-| `shared/genres.ts` | Genre pages and the Steam tags behind them |
-| `worker/secure.ts` | Security headers on every response |
-| `src/lib/catalog.ts`, `src/lib/store.ts` | The site's data and session layers |
-| `PRODUCT.md` | Product brief used by the impeccable design skill |
+| ![Deals list with filters](docs/screenshots/desktop-deals.png) | ![Game page comparing four stores](docs/screenshots/desktop-game.png) |
+
+![Genre pages built from Steam player tags](docs/screenshots/desktop-genres.png)
+
+<p align="center">
+  <img src="docs/screenshots/phone-home.png" alt="Home page on a phone" width="260">
+  <img src="docs/screenshots/phone-deals.png" alt="Deals on a phone" width="260">
+  <img src="docs/screenshots/phone-game.png" alt="Game page on a phone" width="260">
+</p>
+
+## How it's built
+
+The whole product is a single **Cloudflare Worker** that runs on Cloudflare's **free plan**. It serves the site, the API and the scheduled price fetcher.
+
+```mermaid
+flowchart LR
+  steam["Steam"] -->|"scheduled jobs"| W
+  gog["GOG"] -->|"scheduled jobs"| W
+  ms["Microsoft Store"] -->|"scheduled jobs"| W
+  epic["Epic Games Store"] --> GA["GitHub Action<br/>every 3 hours"]
+  GA -->|"trimmed prices"| W["Cloudflare Worker<br/>site, API and fetcher"]
+  W <--> D1[("D1 SQL database<br/>games, prices, history, users")]
+  W -->|"catalogue snapshot"| KV[("KV store")]
+  KV -->|"one read per visit"| B["Browser<br/>React app"]
+  W <-->|"API"| B
+```
+
+| Layer | Technology |
+|---|---|
+| Front end | React 18, TypeScript, Vite, React Router, Motion |
+| Back end | Cloudflare Workers (TypeScript), cron triggers |
+| Data | Cloudflare D1 (SQLite) with 10 migrations, Cloudflare KV |
+| Auth | Google OAuth 2.0 with PKCE, HTTP-only session cookies |
+| Jobs | Four cron schedules, plus a GitHub Actions workflow |
+| Testing | Playwright: 45 scenarios on desktop Chrome, a phone and Safari (135 runs) against a seeded test database |
+| Hosting | Cloudflare (custom domain, edge caching, Web Analytics) |
+
+About 7,000 lines of TypeScript across the app, the Worker and shared types.
+
+## Engineering highlights
+
+**Running a 4,000-game catalogue inside free-plan limits.** A Worker on the free plan gets about 10 ms of CPU per request, 50 outgoing requests per scheduled run, and 5 million database rows read a day. To stay inside these:
+- The price fetcher is split across four schedules (Steam, GOG, Microsoft and discovery), each doing a small, bounded batch and picking the games checked longest ago.
+- Visitors never query the database for the catalogue. The database builds it as JSON with SQLite's JSON functions, so the Worker spends almost no CPU on it, and stores it in KV. Each visit is one KV read.
+- Each game's lowest price is updated as prices are written, so building the catalogue never scans price history.
+
+**Finding and fixing a hidden cost spike.** When the catalogue grew, Cloudflare warned that daily database reads were near the 5 million limit, while traffic was low. Analytics broken down by minute showed a single daily job, the PC Game Pass match, reading about 1.7 million rows in one minute: it compared every game with every Game Pass entry. I rewrote it to run the match once and update only games that changed. On a production-sized copy that took it to about 15,000 rows, with the same result as the old query in every test case. I then added indexes for the GOG and Microsoft jobs, cached the sitemap, and rebuilt the catalogue hourly instead of every 30 minutes.
+
+**Working around store APIs.** Epic's storefront feed is 1.7 MB, too much to parse within a Worker's CPU budget. So a GitHub Action fetches and trims it, then posts just the prices to an authenticated endpoint. Games first seen on Epic are matched to Steam by title, so they get Steam's richer price history. GOG prices are converted from US dollars and labelled as estimates.
+
+**Fair community features.** Upvotes count for 24 hours and stop counting once the deal is gone, so the ranking reflects deals still live. Vote counts are cached at Cloudflare's edge for 30 seconds. Posting, voting and adding games are rate-limited per player.
+
+**Security and privacy by default.**
+- Every response carries a strict Content Security Policy, HSTS, and anti-framing and MIME-sniffing headers.
+- The site sets one essential cookie and no tracking cookies.
+- Players can download their data or delete their account, which also deletes their reviews, comments and votes.
+
+**Built to be found.** The Worker serves each game page with its own title, description, rupee price and cover image, for search engines and link previews. An auto-generated sitemap lists every priced game and genre.
+
+## About
+
+Designed, built and operated by **Rakshit Kumar**: product, design, front end, back end, data pipeline and deployment.
+
+Questions, or want a walkthrough of the code? Email [rakshitkumar.dev@gmail.com](mailto:rakshitkumar.dev@gmail.com).
+
+© 2026 Rakshit Kumar. All rights reserved. You're welcome to read and learn from this code; please ask before reusing it.
