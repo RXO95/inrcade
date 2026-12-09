@@ -672,3 +672,16 @@ test('icons Google can use, and missing files are real 404s', async ({ request }
   expect((await request.get('/no-such-icon.png')).status()).toBe(404);
   expect((await request.get('/game/hades')).status()).toBe(200);
 });
+
+test('a sale price the store has not confirmed since the sale ended shows the regular price', async ({ request }) => {
+  const { games } = await (await request.get('/api/catalog')).json();
+  const epic = (slug: string) => games.find((g: { slug: string }) => g.slug === slug)?.offers.find((o: { store: string }) => o.store === 'epic');
+  // The sale ended and Epic hasn't listed the game since.
+  expect(epic('lapsed-sale')).toMatchObject({ price: 1899, base: 1899, priceMinor: 189900, endsAt: null });
+  // An Epic discount with no end date, missing from the feed for two days.
+  expect(epic('undated-sale')).toMatchObject({ price: 999, base: 999 });
+  // Not seen for three days, but the sale is still running.
+  expect(epic('running-sale')).toMatchObject({ price: 900, base: 1000 });
+  // Seen today: unchanged.
+  expect(epic('alan-wake-2')).toMatchObject({ price: 824, base: 2748 });
+});

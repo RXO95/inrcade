@@ -1,10 +1,11 @@
-# Posts Epic Games Store prices for India to INRcade every 3 hours.
+# Posts Epic Games Store prices for India to INRcade. Scheduled hourly because GitHub delays and drops scheduled runs
+# when it is busy: a 3-hour schedule ran about twice a day. Actions minutes are free for public repositories.
 # Repository secrets: INRCADE_URL (e.g. https://inrcade.in) and INGEST_SECRET
 # (the same value as `npx wrangler secret put INGEST_SECRET`).
 name: Epic prices
 on:
   schedule:
-    - cron: '15 */3 * * *'
+    - cron: '15 * * * *'
   workflow_dispatch:
 jobs:
   ingest:

@@ -19,7 +19,7 @@ One Cloudflare Worker does everything, on the free plan:
 | Steam wishlists | The games on a player's public Steam wishlist, when they import it | `IWishlistService/GetWishlist`; a custom profile name is turned into a Steam id from the profile's XML |
 | PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
 
-History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
+An Epic or Microsoft sale price is replaced by the regular price once its end date passes without the store confirming a price since; an Epic discount with no end date is too, once the feed hasn't listed the game for 36 hours. History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
 
 IsThereAnyDeal's API would add more stores, but its terms forbid sites that compete with it, which a price-comparison site does.
 
@@ -79,7 +79,7 @@ npm test                # Playwright, desktop and phone, on a throwaway database
    - Make up a long random secret and give it to the Worker: `npx wrangler secret put INGEST_SECRET`.
    - Push this folder to a GitHub repository.
    - Under Settings → Secrets and variables → Actions, add `INRCADE_URL` (your address) and `INGEST_SECRET` (the same value).
-   - The *Epic prices* workflow runs every 3 hours. Run it once by hand from the Actions tab.
+   - The *Epic prices* workflow is scheduled hourly (GitHub skips some scheduled runs when busy). Run it once by hand from the Actions tab.
 
    Locally: `INRCADE_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
 8. **Moderators:**

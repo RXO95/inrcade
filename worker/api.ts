@@ -13,8 +13,24 @@ import { insertSteamItem, linkSteam, priceStatements, slugify, titlesWithoutStea
 // The catalogue is written as JSON by D1 itself (its JSON functions), so the Worker's share of building it is joining
 // a few strings: a catalogue of thousands of games costs D1 time, not the free plan's few milliseconds of Worker CPU.
 
-/** Epic prices come from a rotating feed; one not seen for 10 days may have changed, so it is left out. */
-const LIVE_OFFERS = `SELECT rowid AS rid, * FROM offers WHERE store != 'epic' OR updated_at > datetime('now', '-10 days')`;
+/**
+ * True when an offer's sale price can't be trusted any more, so its regular price is shown instead:
+ * - the sale's end date has passed and the store hasn't confirmed a price since, or
+ * - an Epic discount with no end date that Epic's feed hasn't listed for 36 hours. The feed lists only the games Epic
+ *   is featuring, and a game usually drops out of it when its sale ends.
+ * Times are compared with julianday() because stored times mix ISO ('…T…Z') and SQLite ('… …') formats.
+ */
+export const saleLapsed = (o: string) => `(${o}.price < ${o}.base AND (
+    (${o}.ends_at IS NOT NULL AND julianday(${o}.ends_at) <= julianday('now') AND julianday(${o}.updated_at) < julianday(${o}.ends_at))
+    OR (${o}.store = 'epic' AND ${o}.ends_at IS NULL AND julianday(${o}.updated_at) < julianday('now', '-36 hours'))))`;
+
+/** The price to show for an offer: its sale price, or its regular price once the sale has lapsed. */
+const priceNow = (o: string, col = 'price') => `CASE WHEN ${saleLapsed(o)} THEN ${o}.base${col === 'price' ? '' : '_minor'} ELSE ${o}.${col} END`;
+
+/** Offers as the catalogue shows them. Epic prices come from a rotating feed; one not seen for 10 days is left out. */
+const LIVE_OFFERS = `SELECT offers.rowid AS rid, game_slug, store, ${priceNow('offers')} AS price, base, currency,
+  ${priceNow('offers', 'price_minor')} AS price_minor, base_minor, url, ends_at, updated_at
+  FROM offers WHERE store != 'epic' OR updated_at > datetime('now', '-10 days')`;
 
 /** One game, as the catalogue's Game type (shared/types.ts). Nested JSON is wrapped in json() so it isn't quoted. */
 const GAME_JSON = `json_object(
@@ -298,7 +314,7 @@ const VOTES_PER_HOUR = 60;
 
 /** The best live price (as the catalogue shows it) for the game in `col`. */
 const bestPrice = (col: string) =>
-  `(SELECT MIN(o.price) FROM offers o WHERE o.game_slug = ${col} AND (o.store != 'epic' OR o.updated_at > datetime('now', '-10 days')))`;
+  `(SELECT MIN(${priceNow('o')}) FROM offers o WHERE o.game_slug = ${col} AND (o.store != 'epic' OR o.updated_at > datetime('now', '-10 days')))`;
 
 /**
  * A vote counts for 24 hours, and only while the deal lasts: once the best price is more than 5% above what it was

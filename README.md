@@ -50,7 +50,7 @@ flowchart LR
   steam["Steam"] -->|"scheduled jobs"| W
   gog["GOG"] -->|"scheduled jobs"| W
   ms["Microsoft Store"] -->|"scheduled jobs"| W
-  epic["Epic Games Store"] --> GA["GitHub Action<br/>every 3 hours"]
+  epic["Epic Games Store"] --> GA["GitHub Action<br/>hourly"]
   GA -->|"trimmed prices"| W["Cloudflare Worker<br/>site, API and fetcher"]
   W <--> D1[("D1 SQL database<br/>games, prices, history, users")]
   W -->|"catalogue snapshot"| KV[("KV store")]

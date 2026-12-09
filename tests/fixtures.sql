@@ -45,6 +45,19 @@ INSERT INTO price_history (game_slug, store, date, price) VALUES
 ('alan-wake-2', 'epic', date('now', '-45 days'), 2748),
 ('alan-wake-2', 'epic', date('now'), 824);
 
+-- Epic sale prices that lapsed: Epic's feed stopped listing these games. Times in both stored formats.
+INSERT INTO games (slug, title, genres, home_store, epic_slug, details_at, steam_checked_at) VALUES
+('lapsed-sale', 'Lapsed Sale Test', '[]', 'epic', 'lapsed-sale', datetime('now'), datetime('now')),
+('undated-sale', 'Undated Sale Test', '[]', 'epic', 'undated-sale', datetime('now'), datetime('now')),
+('running-sale', 'Running Sale Test', '[]', 'epic', 'running-sale', datetime('now'), datetime('now'));
+INSERT INTO offers (game_slug, store, price, base, currency, price_minor, base_minor, url, ends_at, updated_at) VALUES
+-- The sale ended yesterday; last seen three days ago: show the regular price.
+('lapsed-sale', 'epic', 380, 1899, 'INR', 38000, 189900, 'https://store.epicgames.com/en-US/p/lapsed-sale', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days')),
+-- No end date, not seen for two days: show the regular price.
+('undated-sale', 'epic', 500, 999, 'INR', 50000, 99900, 'https://store.epicgames.com/en-US/p/undated-sale', NULL, datetime('now', '-2 days')),
+-- Last seen three days ago, but the sale runs for six more days: keep the sale price.
+('running-sale', 'epic', 900, 1000, 'INR', 90000, 100000, 'https://store.epicgames.com/en-US/p/running-sale', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+6 days'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'));
+
 -- Steam ratings and PC Game Pass.
 UPDATE games SET steam_up = 296116, steam_down = 6710, rating_at = datetime('now'), game_pass = 1 WHERE slug = 'hades';
 UPDATE games SET steam_up = 9400, steam_down = 380, rating_at = datetime('now') WHERE slug = 'hollow-knight';
