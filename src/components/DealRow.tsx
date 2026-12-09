@@ -24,7 +24,7 @@ export const DealRow = motion.create(
     return (
       <li ref={ref} className="row">
         <Cover src={game.image} />
-        <div style={{ minWidth: 0 }}>
+        <div className="info">
           <Link to={`/game/${game.slug}`} className="row-link t">
             {game.title}
           </Link>

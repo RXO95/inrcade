@@ -9,7 +9,7 @@ import { actions, useSaved } from '../lib/store';
 import { useNow } from '../lib/useNow';
 import { Cover, FallingPrice, GAME_PASS_URL, SteamScore, UpvoteButton, WishButton, rise, stagger } from '../components/bits';
 import { CatalogGate, useEntrance } from '../components/Gate';
-import { PriceChart, useHistory, type Range } from '../components/PriceChart';
+import { PriceChart, rangeFor, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
 import { toast } from '../components/Toasts';
 import NotFound from './NotFound';
@@ -158,7 +158,10 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
   const deal = data.bySlug.get(slug);
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'prices';
-  const [range, setRange] = useState<Range>(365);
+  // The range opens on the shortest one that covers the game's whole history; a pick holds until another game opens.
+  const [picked, setPicked] = useState<{ slug: string; range: Range } | null>(null);
+  const range = picked?.slug === slug ? picked.range : rangeFor(deal?.game.trackedSince ?? null);
+  const setRange = (r: Range) => setPicked({ slug, range: r });
   const reviews = useReviews(slug);
   const comments = useComments(slug);
   const history = useHistory(slug);
@@ -177,7 +180,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
   const commentCount = comments.list?.reduce((n, c) => n + 1 + c.replies.length, 0) ?? null;
   // Recorded home-store prices below the regular price, newest first, as quick picks for the alert.
   const seen = (history.points ?? [])
-    .filter((p) => p.price < base)
+    .filter((p) => p.store === game.homeStore && p.price < base)
     .reverse()
     .filter((p, i, a) => a.findIndex((q) => q.price === p.price) === i)
     .slice(0, 4);
@@ -392,7 +395,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
 
           <motion.section className="card span6" variants={rise} aria-labelledby="hist-h">
             <div className="card-head" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <h2 id="hist-h">{homeName} price history</h2>
+              <h2 id="hist-h">Price history</h2>
               <LayoutGroup id="range">
                 <div className="seg" role="group" aria-label="Time range">
                   {([90, 180, 365] as Range[]).map((r) => (
@@ -405,29 +408,14 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
               </LayoutGroup>
             </div>
             {history.points && history.points.length > 0 ? (
-              <PriceChart points={history.points} base={home?.base ?? base} range={range} store={homeName} />
+              <PriceChart points={history.points} offers={game.offers} homeStore={game.homeStore} base={home?.base ?? base} range={range} trackedSince={game.trackedSince} />
             ) : history.error ? (
               <p className="error">{history.error}</p>
             ) : history.points ? (
-              <p className="muted">No {homeName} prices recorded for this game yet.</p>
+              <p className="muted">No prices recorded for this game yet.</p>
             ) : (
               <div className="sk" style={{ height: 250, borderRadius: 12 }} role="img" aria-label="Loading price history" />
             )}
-            <div className="chart-legend" style={{ marginTop: 10 }}>
-              <span>
-                <i />
-                {homeName} price
-              </span>
-              <span>
-                <i className="base" />
-                Regular price {inr(home?.base ?? base)}
-              </span>
-              <span>
-                <i className="dot" />
-                Lowest in range
-              </span>
-              {game.trackedSince && <span className="faint">Tracking since {fmtDate(game.trackedSince)}</span>}
-            </div>
           </motion.section>
         </motion.div>
       )}

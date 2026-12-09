@@ -331,7 +331,7 @@ test('an Epic exclusive has its own page, chart and price', async ({ page }) => 
   await page.getByRole('combobox', { name: 'Search games' }).fill('alan wake');
   await page.getByRole('option', { name: /Alan Wake 2/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Alan Wake 2' })).toBeVisible();
-  await expect(page.getByText('Epic Games Store price history')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Price history' })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Epic Games Store price since .*: lowest ₹824/ })).toBeVisible();
   await expect(page.locator('.offer').filter({ hasText: 'Steam' })).toContainText('Not sold here');
   await expect(page.locator('.offer.best')).toContainText('sale ends in');
@@ -684,4 +684,18 @@ test('a sale price the store has not confirmed since the sale ended shows the re
   expect(epic('running-sale')).toMatchObject({ price: 900, base: 1000 });
   // Seen today: unchanged.
   expect(epic('alan-wake-2')).toMatchObject({ price: 824, base: 2748 });
+  // The page title (what Google and link previews show) uses the same price.
+  const html = await (await request.get('/game/lapsed-sale')).text();
+  expect(html).toContain('<title>Lapsed Sale Test price in India: ₹1,899 · INRcade</title>');
+});
+
+test('the price chart draws every store, and a lapsed sale ends at the regular price', async ({ page }) => {
+  await page.goto('/game/elden-ring');
+  await expect(page.getByRole('img', { name: /^Steam price since .*\. Microsoft Store: lowest ₹3,299, now ₹3,299\.$/ })).toBeVisible();
+  await expect(page.locator('.chart-legend')).toContainText('Microsoft Store');
+  // Tracked for 40 days, so the chart opens on three months rather than a mostly empty year.
+  await expect(page.getByRole('button', { name: '3M' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/game/lapsed-sale');
+  await expect(page.getByRole('img', { name: /^Epic Games Store price since .*: lowest ₹380, now ₹1,899, regular price ₹1,899\.$/ })).toBeVisible();
 });

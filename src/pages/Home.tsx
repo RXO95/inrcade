@@ -7,17 +7,17 @@ import { useSaved } from '../lib/store';
 import { useVotes, hotDeals } from '../lib/votes';
 import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, rise, stagger } from '../components/bits';
-import { DealRow } from '../components/DealRow';
+import { DealRow, endsSoon } from '../components/DealRow';
 import { FreeTile } from '../components/FreeTile';
 import { CatalogGate, useEntrance } from '../components/Gate';
 import { SignInButton } from '../components/Shell';
 
-function MiniList({ title, deals, empty, wide = false }: { title: string; deals: Deal[]; empty: string; wide?: boolean }) {
+function MiniList({ title, to, deals, empty, wide = false }: { title: string; to: string; deals: Deal[]; empty: string; wide?: boolean }) {
   return (
     <motion.section className={wide ? 'card span6' : 'card span3'} variants={rise} aria-labelledby={title}>
       <div className="card-head">
         <h2 id={title}>{title}</h2>
-        <Link to="/deals">See all</Link>
+        <Link to={to}>See all</Link>
       </div>
       {deals.length === 0 ? (
         <p className="muted">{empty}</p>
@@ -44,10 +44,48 @@ function MiniList({ title, deals, empty, wide = false }: { title: string; deals:
   );
 }
 
-/** The top of Hot deals: the most upvoted deals of the last 24 hours. */
-function HotDealsCard({ data }: { data: CatalogData }) {
+/**
+ * The top of Hot deals: the most upvoted deals of the last 24 hours. Before anyone has upvoted today, the card shows the
+ * sales ending soonest instead of an empty box.
+ */
+function HotDealsCard({ data, now }: { data: CatalogData; now: number }) {
   const { counts, ready } = useVotes();
   const top = hotDeals(data, counts).slice(0, 4);
+  if (ready && top.length === 0) {
+    const ending = data.deals
+      .filter((d) => endsSoon(d, now))
+      .sort((a, b) => new Date(a.best.endsAt!).getTime() - new Date(b.best.endsAt!).getTime() || b.pct - a.pct);
+    if (ending.length > 0) {
+      return (
+        <motion.section className="card span3" variants={rise} aria-labelledby="ending-h">
+          <div className="card-head">
+            <h2 id="ending-h">Sales ending soon</h2>
+            <Link to="/deals?show=sale&sort=ends">See all</Link>
+          </div>
+          <ul className="rows">
+            {ending.slice(0, 4).map((d) => (
+              <li key={d.game.slug} className="row row-mini">
+                <Cover src={d.game.image} />
+                <div style={{ minWidth: 0 }}>
+                  <Link to={`/game/${d.game.slug}`} className="row-link t">
+                    {d.game.title}
+                  </Link>
+                  <div className="sub ends">{endsSoon(d, now)}</div>
+                </div>
+                <div className="prices">
+                  <span className="price">{priceLabel(d.best)}</span>
+                  <span className="was">{inr(d.game.base ?? d.best.base)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="muted card-hint">
+            No upvotes yet today. Upvote a deal that’s worth the money and <Link to="/hot-deals">Hot deals</Link> takes this spot.
+          </p>
+        </motion.section>
+      );
+    }
+  }
   return (
     <motion.section className="card span3" variants={rise} aria-labelledby="hot-h">
       <div className="card-head">
@@ -203,10 +241,10 @@ function HomeBody({ data }: { data: CatalogData }) {
           )}
         </motion.section>
 
-        <HotDealsCard data={data} />
-        <MiniList title="Under ₹500" deals={cheap} empty="Nothing under ₹500 today." />
+        <HotDealsCard data={data} now={now} />
+        <MiniList title="Under ₹500" to="/deals?max=500&sort=price" deals={cheap} empty="Nothing under ₹500 today." />
         {/* The lowest-price list needs a month of history; until then it stays off the page. */}
-        {lows.length > 0 && <MiniList title="At their lowest recorded price" deals={lows} empty="" wide />}
+        {lows.length > 0 && <MiniList title="At their lowest recorded price" to="/deals?show=lows" deals={lows} empty="" wide />}
       </motion.div>
 
       <UpdatedNote data={data} />

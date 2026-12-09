@@ -27,10 +27,13 @@ export const saleLapsed = (o: string) => `(${o}.price < ${o}.base AND (
 /** The price to show for an offer: its sale price, or its regular price once the sale has lapsed. */
 const priceNow = (o: string, col = 'price') => `CASE WHEN ${saleLapsed(o)} THEN ${o}.base${col === 'price' ? '' : '_minor'} ELSE ${o}.${col} END`;
 
-/** Offers as the catalogue shows them. Epic prices come from a rotating feed; one not seen for 10 days is left out. */
+/** Epic prices come from a rotating feed; one not seen for 10 days is left out. */
+const offerListed = (o: string) => `(${o}.store != 'epic' OR ${o}.updated_at > datetime('now', '-10 days'))`;
+
+/** Offers as the catalogue shows them. */
 const LIVE_OFFERS = `SELECT offers.rowid AS rid, game_slug, store, ${priceNow('offers')} AS price, base, currency,
   ${priceNow('offers', 'price_minor')} AS price_minor, base_minor, url, ends_at, updated_at
-  FROM offers WHERE store != 'epic' OR updated_at > datetime('now', '-10 days')`;
+  FROM offers WHERE ${offerListed('offers')}`;
 
 /** One game, as the catalogue's Game type (shared/types.ts). Nested JSON is wrapped in json() so it isn't quoted. */
 const GAME_JSON = `json_object(
@@ -134,8 +137,7 @@ export async function catalog(env: Env) {
 
 export async function history(env: Env, slug: string) {
   const rows = await env.DB.prepare(
-    `SELECT h.date, h.price FROM price_history h JOIN games g ON g.slug = h.game_slug AND h.store = g.home_store
-     WHERE h.game_slug = ? AND h.date >= date('now', '-400 days') ORDER BY h.date`,
+    `SELECT store, date, price FROM price_history WHERE game_slug = ? AND date >= date('now', '-400 days') ORDER BY store, date`,
   )
     .bind(slug)
     .all<PricePoint>();
@@ -313,8 +315,8 @@ export async function postComment(req: Request, env: Env, slug: string) {
 const VOTES_PER_HOUR = 60;
 
 /** The best live price (as the catalogue shows it) for the game in `col`. */
-const bestPrice = (col: string) =>
-  `(SELECT MIN(${priceNow('o')}) FROM offers o WHERE o.game_slug = ${col} AND (o.store != 'epic' OR o.updated_at > datetime('now', '-10 days')))`;
+export const bestPrice = (col: string) =>
+  `(SELECT MIN(${priceNow('o')}) FROM offers o WHERE o.game_slug = ${col} AND ${offerListed('o')})`;
 
 /**
  * A vote counts for 24 hours, and only while the deal lasts: once the best price is more than 5% above what it was

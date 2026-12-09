@@ -54,7 +54,8 @@ export interface Catalog {
 }
 
 export interface PricePoint {
-  date: string; // YYYY-MM-DD the Steam price changed to `price`
+  store: StoreId;
+  date: string; // YYYY-MM-DD the store's price changed to `price`
   price: number;
 }
 

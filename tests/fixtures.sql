@@ -86,3 +86,10 @@ INSERT INTO votes (user_id, game_slug, price, voted_at) VALUES
 (9002, 'hollow-knight', 230, datetime('now', '-20 hours')),
 (9003, 'hollow-knight', 230, datetime('now', '-2 days')),
 (9001, 'dead-cells', 100, datetime('now', '-1 hour'));
+
+-- Histories at more than one store, and an Epic sale that lapsed after it was recorded.
+INSERT INTO price_history (game_slug, store, date, price) VALUES
+('elden-ring', 'microsoft', date('now', '-10 days'), 3599),
+('elden-ring', 'microsoft', date('now'), 3299),
+('lapsed-sale', 'epic', date('now', '-20 days'), 1899),
+('lapsed-sale', 'epic', date('now', '-5 days'), 380);

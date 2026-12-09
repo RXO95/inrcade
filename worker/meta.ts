@@ -1,6 +1,7 @@
 // Game pages get their own title, description and preview image, so a link shared on WhatsApp,
 // X or Discord shows the game and its rupee price. The page itself is still the React app.
 import { GENRE_MIN_GAMES, GENRES, genreBySlug, inGenre } from '../shared/genres';
+import { bestPrice } from './api';
 import type { Env } from './http';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -11,7 +12,7 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
   try {
     const g = await env.DB.prepare(
       `SELECT g.title, g.image,
-         (SELECT MIN(price) FROM offers WHERE game_slug = g.slug) AS best,
+         ${bestPrice('g.slug')} AS best,
          (SELECT base FROM offers WHERE game_slug = g.slug AND store = g.home_store) AS base
        FROM games g WHERE g.slug = ?`,
     )
