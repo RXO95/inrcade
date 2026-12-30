@@ -9,10 +9,17 @@ test.beforeEach(async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/\b(401|403)\b/.test(m.text()) && errors.push(m.text()));
+  // Browsers log an error when the page itself answers 404, as addresses that don't exist should. Each such answer
+  // excuses one message; a missing file still fails the test.
+  const pages404: string[] = [];
+  page.on('response', (r) => r.status() === 404 && r.request().isNavigationRequest() && pages404.push(r.url()));
+  (page as Page & { pages404: string[] }).pages404 = pages404;
   (page as Page & { errors: string[] }).errors = errors;
 });
 test.afterEach(async ({ page }) => {
-  expect((page as Page & { errors: string[] }).errors).toEqual([]);
+  const { errors, pages404 } = page as Page & { errors: string[]; pages404: string[] };
+  let excused = pages404.length;
+  expect(errors.filter((e) => !(/\b404\b/.test(e) && excused-- > 0))).toEqual([]);
 });
 
 /** Signs in as a test player (local dev login) and lands on `next`. Each test uses its own player. */
@@ -553,7 +560,10 @@ test('loading shows placeholder cards, then fades the covers in', async ({ page 
     await held;
     await route.continue();
   });
-  await page.goto('/');
+  // The page a visit starts on arrives with its content (worker/meta.ts); moving to another one before prices load
+  // shows placeholders.
+  await page.goto('/privacy');
+  await page.getByRole('link', { name: 'Home', exact: true }).filter({ visible: true }).click();
   await expect(page.getByLabel('Loading prices')).toBeVisible();
   await expect(page.locator('.sk-row')).toHaveCount(6);
   release();
@@ -698,4 +708,69 @@ test('the price chart draws every store, and a lapsed sale ends at the regular p
 
   await page.goto('/game/lapsed-sale');
   await expect(page.getByRole('img', { name: /^Epic Games Store price since .*: lowest ₹380, now ₹1,899, regular price ₹1,899\.$/ })).toBeVisible();
+});
+
+test('search engines get each page’s content, prices and links without running the app', async ({ request }) => {
+  const get = async (path: string) => (await request.get(path)).text();
+  const game = await get('/game/elden-ring');
+  expect(game).toContain('<title>Elden Ring price in India: ₹3,299 (8% off) · INRcade</title>');
+  expect(game).toContain('<h1>Elden Ring</h1>');
+  expect(game).toContain('Elden Ring costs ₹3,299 on Microsoft Store in India today, 8% off the regular ₹3,599.');
+  const blocks = [...game.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const product = blocks.find((b) => b['@type'] === 'Product');
+  expect(product.offers).toMatchObject({ '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: 3299, highPrice: 3599, offerCount: 2 });
+  expect(blocks.some((b) => b['@type'] === 'BreadcrumbList')).toBe(true);
+
+  // A rupee estimate of a dollar price is for people; structured data has only what stores charge in rupees.
+  const cyberpunk = await get('/game/cyberpunk-2077');
+  expect(cyberpunk).toContain('≈ ₹1,005 ($10.55)');
+  expect(cyberpunk).toContain('"lowPrice":962,"highPrice":2999,"offerCount":2');
+
+  const home = await get('/');
+  expect(home).toContain('<link rel="canonical" href="http://localhost:8788/">');
+  expect(home).toContain('<a href="/genre/action">Action</a>');
+  const deals = await get('/deals?sort=price');
+  expect(deals).toContain('<title>PC game deals in India today · INRcade</title>');
+  expect(deals).toContain('<link rel="canonical" href="http://localhost:8788/deals">');
+  expect(deals).toContain('<a href="/game/alan-wake-2">Alan Wake 2</a>');
+  expect(await get('/free')).toMatch(/Dead Cells<\/a><span class="num">Free on Epic Games Store until .* IST, usually ₹699/);
+  expect(await get('/genre/roguelike')).toContain('<a href="/game/hades">Hades</a>');
+  expect(await get('/wishlist')).toContain('<meta name="robots" content="noindex">');
+});
+
+test('a returning crawler or browser never gets yesterday’s page as "not modified"', async ({ request }) => {
+  // The built file's ETag is the same for every page and only changes on a deploy.
+  const built = await request.get('/game/hades');
+  expect(built.headers()['etag']).toBeUndefined();
+  const file = (await request.get('/favicon.svg')).headers()['etag'];
+  for (const etag of [file, '*']) expect((await request.get('/game/hades', { headers: { 'If-None-Match': etag } })).status()).toBe(200);
+});
+
+test('addresses that don’t exist are real 404s, and still show the site', async ({ page, request }) => {
+  for (const path of ['/no-such-page', '/game/not-a-game', '/genre/not-a-genre']) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(404);
+    expect(await res.text()).not.toContain('rel="canonical"');
+  }
+  for (const path of ['/', '/deals/', '/Deals', '/game/hades', '/genre/action', '/alerts']) expect((await request.get(path)).status(), path).toBe(200);
+  expect((await request.head('/game/hades')).status()).toBe(200);
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();
+});
+
+test('prices are readable before the catalogue loads, and stay put when it does', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/catalog', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/game/elden-ring');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible(); // the app is running
+  await expect(page.getByText(/Elden Ring costs ₹3,299 on Microsoft Store/)).toBeVisible();
+  await expect(page.locator('.sk-row')).toHaveCount(0);
+  release();
+  await expect(page.getByRole('heading', { name: 'Price history' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page).toHaveTitle('Elden Ring price in India: ₹3,299 (8% off) · INRcade');
 });

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { GENRE_MIN_GAMES, GENRES, genreBySlug, tagKey, type Genre } from '../../shared/genres';
+import { genreTitle, genreWord } from '../../shared/pages';
 import type { CatalogData, Deal } from '../lib/catalog';
 import { DealRow } from '../components/DealRow';
 import { CatalogGate } from '../components/Gate';
@@ -107,10 +108,10 @@ function GenreBody({ data, genre }: { data: CatalogData; genre: Genre }) {
   const all = genreDeals(data).get(genre.slug)!;
   const current = SHOWS.find((s) => s.id === show) ?? SHOWS[0];
   const list = all.filter(current.test).sort((GENRE_SORTS[sort] ?? GENRE_SORTS.popular).fn);
-  const word = genre.name === 'RPG' ? genre.name : genre.name.toLowerCase();
+  const word = genreWord(genre);
   useEffect(() => {
-    document.title = `${genre.name} PC games: prices in India · INRcade`;
-  }, [genre.name]);
+    document.title = genreTitle(genre);
+  }, [genre]);
 
   return (
     <>

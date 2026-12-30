@@ -2,15 +2,16 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Catalog, Game, Giveaway, Offer, StoreId } from '../../shared/types';
 import { api } from './api';
+import { STORE_NAME } from '../../shared/pages';
 import { discountPct } from './format';
 
 export type { Game, Giveaway, Offer, StoreId };
 
 export const STORES: Record<StoreId, { id: StoreId; name: string; kind: string }> = {
-  steam: { id: 'steam', name: 'Steam', kind: 'Official store' },
-  epic: { id: 'epic', name: 'Epic Games Store', kind: 'Official store' },
-  gog: { id: 'gog', name: 'GOG', kind: 'Official store · charges in USD' },
-  microsoft: { id: 'microsoft', name: 'Microsoft Store', kind: 'Official store · PC version' },
+  steam: { id: 'steam', name: STORE_NAME.steam, kind: 'Official store' },
+  epic: { id: 'epic', name: STORE_NAME.epic, kind: 'Official store' },
+  gog: { id: 'gog', name: STORE_NAME.gog, kind: 'Official store · charges in USD' },
+  microsoft: { id: 'microsoft', name: STORE_NAME.microsoft, kind: 'Official store · PC version' },
 };
 
 export interface Deal {

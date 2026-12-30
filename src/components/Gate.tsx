@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useCatalog, type CatalogData } from '../lib/catalog';
+import { serverPage } from '../lib/serverPage';
 
 const Entrance = createContext<'hidden' | false>('hidden');
 
@@ -14,6 +15,9 @@ export function CatalogGate({ title, children }: { title: string; children: (dat
   const cat = useCatalog();
   const [showedPlaceholders] = useState(() => cat.status !== 'ready');
   if (cat.status === 'ready') return <Entrance.Provider value={showedPlaceholders ? false : 'hidden'}>{children(cat.data)}</Entrance.Provider>;
+  const fromServer = cat.status === 'loading' ? serverPage(window.location.pathname) : null;
+  // Our own Worker's HTML, with every title and address in it escaped there.
+  if (fromServer) return <div aria-busy="true" dangerouslySetInnerHTML={{ __html: fromServer }} />;
   return (
     <>
       <div className="title-row">

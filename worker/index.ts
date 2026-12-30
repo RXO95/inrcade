@@ -2,7 +2,8 @@ import * as api from './api';
 import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
-import { gamePage, genrePage, robots, sitemap, hotDealsPage } from './meta';
+import { saveLists } from './lists';
+import { page, robots, sitemap } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 import { secure } from './secure';
@@ -55,6 +56,7 @@ const routes: [string, RegExp, Handler][] = [
       if (env.DEV_REFRESH !== '1') throw new HttpError(404, 'Not found.');
       const report = await refresh(env);
       await api.saveCatalog(env);
+      await saveLists(env);
       return json(report);
     },
   ],
@@ -80,15 +82,13 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (app.protocol === 'https:' && (hostname !== app.hostname || protocol !== 'https:') && (req.method === 'GET' || req.method === 'HEAD')) {
     return Response.redirect(new URL(pathname + search, app).toString(), 301);
   }
-  const game = pathname.match(/^\/game\/([a-z0-9-]+)\/?$/);
-  if (game && req.method === 'GET') return gamePage(req, env, game[1]);
-  if (pathname === '/genres' && req.method === 'GET') return genrePage(req, env, null);
-  if (pathname === '/hot-deals' && req.method === 'GET') return hotDealsPage(req, env);
-  const genre = pathname.match(/^\/genre\/([a-z0-9-]+)\/?$/);
-  if (genre && req.method === 'GET') return genrePage(req, env, genre[1]);
   if (pathname === '/sitemap.xml') return sitemap(env);
   if (pathname === '/robots.txt') return robots(env);
   if (!pathname.startsWith('/api/')) {
+    // A path with no file extension is a page of the app; the rest are files.
+    if ((req.method === 'GET' || req.method === 'HEAD') && !/\.[a-z0-9]+$/i.test(pathname)) {
+      return page(req, env, pathname.toLowerCase().replace(/\/+$/, '') || '/');
+    }
     const res = await env.ASSETS.fetch(req);
     // A missing file (a path with an extension) is a real 404, not the app's page: crawlers asking for /favicon.ico
     // or an old image would otherwise get a web page back.
@@ -121,6 +121,8 @@ export default {
           // The Steam run on the hour saves the catalogue, picking up what the other runs found in between. Hourly is
           // plenty: a run reprices about an eighth of the games, and each save reads about 6 rows a game from D1.
           if (tasks.includes('steam') && new Date(event.scheduledTime).getUTCMinutes() === 0) await api.saveCatalog(env);
+          // The other Steam run saves the lists search engines read, every second hour (worker/lists.ts).
+          if (tasks.includes('steam') && new Date(event.scheduledTime).getUTCMinutes() === 30 && new Date(event.scheduledTime).getUTCHours() % 2 === 0) await saveLists(env);
           if (tasks.includes('discover')) await api.pruneVotes(env);
         })
         .catch((e) => console.error('saving the catalogue failed', e)),

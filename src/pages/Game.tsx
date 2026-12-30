@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LayoutGroup, motion } from 'motion/react';
 import { BellRing, ExternalLink, Share2 } from 'lucide-react';
+import { gameTitle } from '../../shared/pages';
 import type { PricePoint } from '../../shared/types';
 import { giveawayState, STORES, type CatalogData, type Game, type Offer, type StoreId } from '../lib/catalog';
 import { discountPct, fmtDate, fmtIST, fmtShort, inr, priceLabel, timeLeft, usd } from '../lib/format';
@@ -169,7 +170,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
   const entrance = useEntrance();
 
   useEffect(() => {
-    if (deal) document.title = `${deal.game.title} price in India · INRcade`;
+    if (deal) document.title = gameTitle(deal.game);
   }, [deal]);
 
   if (!deal) return <NotFound />;

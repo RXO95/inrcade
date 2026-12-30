@@ -1,6 +1,6 @@
 import { TAG_NAMES } from '../shared/genres';
 import { parseSteamProfile, PROFILE_HELP } from '../shared/steam';
-import { LIMITS, type Catalog, type Comment, type Me, type PricePoint, type Review, type SteamImport, type VoteState } from '../shared/types';
+import { LIMITS, type Catalog, type Comment, type Game, type Me, type PricePoint, type Review, type SteamImport, type VoteState } from '../shared/types';
 import { REPORTS_TO_HIDE } from '../shared/policy';
 import { currentUser, recordConsent, requireUser } from './auth';
 import { normalizeTitle, steamDetails, steamItems, steamPrices, steamSearch, steamVanityId, steamWishlist, type SteamItem } from './fetchers/sources';
@@ -28,10 +28,10 @@ export const saleLapsed = (o: string) => `(${o}.price < ${o}.base AND (
 const priceNow = (o: string, col = 'price') => `CASE WHEN ${saleLapsed(o)} THEN ${o}.base${col === 'price' ? '' : '_minor'} ELSE ${o}.${col} END`;
 
 /** Epic prices come from a rotating feed; one not seen for 10 days is left out. */
-const offerListed = (o: string) => `(${o}.store != 'epic' OR ${o}.updated_at > datetime('now', '-10 days'))`;
+export const offerListed = (o: string) => `(${o}.store != 'epic' OR ${o}.updated_at > datetime('now', '-10 days'))`;
 
 /** Offers as the catalogue shows them. */
-const LIVE_OFFERS = `SELECT offers.rowid AS rid, game_slug, store, ${priceNow('offers')} AS price, base, currency,
+export const LIVE_OFFERS = `SELECT offers.rowid AS rid, game_slug, store, ${priceNow('offers')} AS price, base, currency,
   ${priceNow('offers', 'price_minor')} AS price_minor, base_minor, url, ends_at, updated_at
   FROM offers WHERE ${offerListed('offers')}`;
 
@@ -91,6 +91,13 @@ export async function catalogJson(env: Env, slugs?: string[]): Promise<string> {
   ]);
   const parts = games.map((r) => r.results[0]?.games).filter(Boolean);
   return `${head.results[0].v!.slice(0, -1)},"games":[${parts.join(',')}],"giveaways":${giveaways.results[0].v}}`;
+}
+
+/** One game as the catalogue would show it, or null if we don't have it or no store lists a price for it now. */
+export async function gameBySlug(env: Env, slug: string): Promise<Game | null> {
+  const row = await env.DB.prepare(`WITH o AS (${LIVE_OFFERS}) SELECT ${GAME_JSON} AS j FROM games g WHERE g.slug = ?`).bind(slug).first<{ j: string }>();
+  const game = row && (JSON.parse(row.j) as Game);
+  return game && game.offers.length > 0 ? game : null;
 }
 
 /** The catalogue's games for `slugs`, as objects: for answers that add games to the page. */
@@ -315,7 +322,7 @@ export async function postComment(req: Request, env: Env, slug: string) {
 const VOTES_PER_HOUR = 60;
 
 /** The best live price (as the catalogue shows it) for the game in `col`. */
-export const bestPrice = (col: string) =>
+const bestPrice = (col: string) =>
   `(SELECT MIN(${priceNow('o')}) FROM offers o WHERE o.game_slug = ${col} AND ${offerListed('o')})`;
 
 /**

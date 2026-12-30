@@ -16,20 +16,8 @@ import Cookies from './pages/Cookies';
 import Moderation from './pages/Moderation';
 import Genres, { GenrePage } from './pages/Genres';
 import HotDeals from './pages/HotDeals';
-
-const TITLES: Record<string, string> = {
-  '/': 'INRcade · PC game prices in India, in rupees',
-  '/deals': 'PC game deals in India · INRcade',
-  '/hot-deals': 'Hot deals: what players upvoted today · INRcade',
-  '/free': 'Free PC games to claim now · INRcade',
-  '/genres': 'PC games by genre: prices in India · INRcade',
-  '/wishlist': 'Wishlist · INRcade',
-  '/alerts': 'Alerts · INRcade',
-  '/privacy': 'Privacy Policy · INRcade',
-  '/terms': 'Terms of Service · INRcade',
-  '/cookies': 'Cookie Policy · INRcade',
-  '/moderation': 'Moderation · INRcade',
-};
+import { PAGES } from '../shared/pages';
+import { serverPage } from './lib/serverPage';
 
 export default function App() {
   const location = useLocation();
@@ -43,14 +31,14 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const t = TITLES[location.pathname];
-    if (t) document.title = t;
+    const known = PAGES[location.pathname];
+    if (known) document.title = known.title;
   }, [location.pathname]);
 
   return (
     <Shell>
       {/* No fade between pages: fading the whole screen out and back in reads as a flicker. */}
-      <motion.div key={location.pathname} className="page" initial={{ y: 6 }} animate={{ y: 0 }} transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}>
+      <motion.div key={location.pathname} className="page" initial={serverPage(location.pathname) ? false : { y: 6 }} animate={{ y: 0 }} transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}>
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/deals" element={<Deals />} />
