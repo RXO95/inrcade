@@ -24,7 +24,7 @@ export function StoreName({ store }: { store: StoreId }) {
   return (
     <span className="store-name">
       <StoreLogo store={store} />
-      {STORES[store].name}
+      <span>{STORES[store].name}</span>
     </span>
   );
 }

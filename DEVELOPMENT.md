@@ -109,6 +109,7 @@ Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, st
 | `worker/auth.ts` | Google sign-in (OAuth with PKCE) and cookie sessions |
 | `worker/meta.ts` | What search engines and link previews get: each page's title, content and structured data as HTML, real 404s, sitemap.xml and robots.txt |
 | `worker/lists.ts` | Short lists of deals and genres for those pages, saved to KV every two hours |
+| `shared/search.ts` | How search matches what people type: initials, numbers, nicknames (`NICKNAMES`, add new ones there) and typos |
 | `shared/pages.ts` | Titles and descriptions for every page. A new page must be added here, or its address answers 404 |
 | `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
 | `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |

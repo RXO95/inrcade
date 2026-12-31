@@ -15,6 +15,7 @@ import { CookieNotice, SignInButton, SignInDialog, TermsNotice } from './Consent
 export { SignInButton };
 import { useNow } from '../lib/useNow';
 import { StoreName } from './StoreLogo';
+import { buildIndex, hasNickname, search, spellOut } from '../../shared/search';
 
 export function Wordmark({ size = 26 }: { size?: number }) {
   return (
@@ -38,6 +39,9 @@ function NavItem({ to, icon, label, count, hovered, setHovered }: { to: string; 
 
 type Option = { kind: 'game'; deal: Deal } | { kind: 'steam'; hit: SteamHit };
 
+/** What to ask Steam: the search as typed, or with a nickname written out ("cod" finds nothing useful there). */
+const steamTerm = (term: string) => (hasNickname(term) ? spellOut(term) : term);
+
 function SearchBox() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -50,6 +54,9 @@ function SearchBox() {
   const cat = useCatalog();
   const deals = cat.status === 'ready' ? cat.data.deals : null;
   const term = q.trim();
+  const searching = term !== '';
+  // Built on the first search, not on every visit.
+  const index = useMemo(() => (searching && deals ? buildIndex(deals, (d) => d.game) : []), [searching, deals]);
 
   // Steam's own search, for games we don't track yet. Debounced; only for 3+ characters.
   useEffect(() => {
@@ -59,7 +66,7 @@ function SearchBox() {
     }
     let live = true;
     const t = setTimeout(() => {
-      api<SteamHit[]>(`/api/steam/search?q=${encodeURIComponent(term)}`)
+      api<SteamHit[]>(`/api/steam/search?q=${encodeURIComponent(steamTerm(term))}`)
         .then((hits) => live && setSteam({ q: term, hits }))
         .catch(() => live && setSteam({ q: term, hits: [] }));
     }, 350);
@@ -71,12 +78,18 @@ function SearchBox() {
 
   const options = useMemo<Option[]>(() => {
     if (!term || !deals) return [];
-    const s = term.toLowerCase();
-    const ours = deals.filter((d) => d.game.title.toLowerCase().includes(s) || (d.game.developer ?? '').toLowerCase().includes(s)).slice(0, 6);
+    const ours = search(index, term, 6);
+    // Steam sometimes knows a name we don't; its answer may be a game we already track.
+    if (ours.length < 3 && steam?.q === term) {
+      for (const h of steam.hits) {
+        const d = deals.find((x) => x.game.slug === h.slug);
+        if (d && !ours.includes(d) && ours.length < 6) ours.push(d);
+      }
+    }
     const known = new Set(ours.map((d) => d.game.appId));
     const fromSteam = (steam?.q === term ? steam.hits : []).filter((h) => !h.slug && !known.has(h.appId) && h.price != null).slice(0, 4);
     return [...ours.map((deal): Option => ({ kind: 'game', deal })), ...fromSteam.map((hit): Option => ({ kind: 'steam', hit }))];
-  }, [term, deals, steam]);
+  }, [term, deals, index, steam]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

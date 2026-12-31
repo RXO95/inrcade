@@ -815,3 +815,27 @@ test('stores are shown with their logos', async ({ page }, info) => {
     await expect(row.locator('.store .store-logo')).toBeVisible();
   }
 });
+
+test('search understands short names, and asks Steam for the full one', async ({ page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/steam/search?**', (r) => {
+    asked.push(new URL(r.request().url()).searchParams.get('q')!);
+    // Steam knows a name we don't, for a game we already track.
+    return r.fulfill({ json: asked.at(-1) === 'zagreus' ? [{ appId: 1145360, title: 'Hades', image: null, price: 549, slug: 'hades' }] : [] });
+  });
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search games' });
+  const options = page.getByRole('option');
+  await box.fill('aw2');
+  await expect(options).toHaveText([/Alan Wake 2/]);
+  await box.fill('cp77');
+  await expect(options).toHaveText([/Cyberpunk 2077/]);
+  await expect.poll(() => asked).toContain('cyberpunk 2077');
+  // The name has room to be read, on phones too.
+  const title = options.locator('.r-title');
+  expect(await title.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  await box.fill('zagreus');
+  await expect(options).toHaveText([/Hades/]);
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/game\/hades$/);
+});

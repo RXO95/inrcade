@@ -542,6 +542,11 @@ img[data-loaded="cached"] { opacity: 1; }
 }
 
 @media (max-width: 640px) {
+  /* Search results use the width of the screen, not of the search box, so names can be read. */
+  .results { position: fixed; top: 60px; left: 12px; right: 12px; }
+  .result .r-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+  .result .store-name .store-logo { margin-right: 0; }
+  .result .store-name > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .filters .select { width: 100%; min-width: 0; }
   .counts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
