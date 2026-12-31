@@ -10,6 +10,17 @@ test('a page whose script did not arrive, as during a deploy, recovers by itself
   expect(refused).toBeGreaterThan(2);
 });
 
+test('a page from before a deploy, whose script is gone for good, gets the new page', async ({ page }) => {
+  let old = 2;
+  await page.route('**/game/hades', async (r) => {
+    if (!r.request().isNavigationRequest() || old-- <= 0) return r.continue();
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/\/assets\/index-[^"]+\.js/, '/assets/index-0ldVersion.js') });
+  });
+  await page.goto('/game/hades');
+  await expect(page.locator('html')).toHaveAttribute('data-app', 'started', { timeout: 10_000 });
+});
+
 test('a page whose script never works is not reloaded forever', async ({ page }) => {
   let loads = 0;
   page.on('request', (r) => r.isNavigationRequest() && loads++);

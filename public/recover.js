@@ -15,12 +15,16 @@
     }
   };
   const styled = files.every((f) => f.tagName !== 'LINK' || hasRules(f));
-  const tries = history.state?.recover ?? 0;
-  if ((started && styled) || tries >= 2) return;
+  if (started && styled) return;
 
   // 'reload' asks the server and replaces whatever copy the browser kept.
   const arrives = (f) => fetch(f.src || f.href, { cache: 'reload' }).then((r) => r.ok && !r.headers.get('Content-Type')?.startsWith('text/html'), () => false);
-  for (let i = 0; i < 8 && !(await Promise.all(files.map(arrives))).every(Boolean); i++) await new Promise((next) => setTimeout(next, 2000));
+  const here = (await Promise.all(files.map(arrives))).every(Boolean);
+  // Files that arrive should work after one reload. Files that don't belong to another version, and a page from before the
+  // deploy asks for ones that are gone for good: wait a moment and get the page again rather than the files.
+  const tries = history.state?.recover ?? 0;
+  if (tries >= (here ? 2 : 8)) return;
+  if (!here) await new Promise((next) => setTimeout(next, 1500));
   history.replaceState({ ...history.state, recover: tries + 1 }, '');
   location.reload();
 })();
