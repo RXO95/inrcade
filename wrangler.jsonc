@@ -8,9 +8,13 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    // Pages go through the Worker (address redirects, game previews); hashed bundles and fonts are served directly.
-    "run_worker_first": ["/*", "!/assets/*", "!/fonts/*"]
+    // A missing file reaches the Worker, which answers 404. Answering with the app's page instead, under the /assets/ rule
+    // in public/_headers, made browsers keep a web page in place of the script for a year.
+    "not_found_handling": "none",
+    // The home page goes through the Worker first, as it adds prices to it. Every other page has no file, so it reaches the
+    // Worker too, while files that exist are served directly. Don't exclude paths with "!": a missing file under one never
+    // reaches the Worker, and is kept as long as public/_headers says.
+    "run_worker_first": ["/", "/index.html", "/api/*"]
   },
   "d1_databases": [
     {

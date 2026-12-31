@@ -680,6 +680,10 @@ test('icons Google can use, and missing files are real 404s', async ({ request }
   const home = await (await request.get('/')).text();
   expect(home).toContain('<link rel="icon" href="/favicon.ico" sizes="48x48"');
   expect((await request.get('/no-such-icon.png')).status()).toBe(404);
+  // A script from another version, asked for during a deploy: "not found", and never kept in its place.
+  const old = await request.get('/assets/index-0ldVersion.js');
+  expect(old.status()).toBe(404);
+  expect(old.headers()['cache-control']).toBe('no-store');
   expect((await request.get('/game/hades')).status()).toBe(200);
 });
 

@@ -15,3 +15,5 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+// Tells public/recover.js that the app's script arrived and ran.
+document.documentElement.dataset.app = 'started';

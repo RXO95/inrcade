@@ -101,8 +101,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     const res = await env.ASSETS.fetch(req);
     // A missing file (a path with an extension) is a real 404, not the app's page: crawlers asking for /favicon.ico
     // or an old image would otherwise get a web page back.
-    if (/\.[a-z0-9]+$/i.test(pathname) && pathname !== '/index.html' && res.headers.get('Content-Type')?.startsWith('text/html')) {
-      return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    // Never kept: during a deploy the file may be there a moment later.
+    if (res.status === 404 || (/\.[a-z0-9]+$/i.test(pathname) && pathname !== '/index.html' && res.headers.get('Content-Type')?.startsWith('text/html'))) {
+      return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
     return res;
   }
