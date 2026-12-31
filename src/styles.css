@@ -77,6 +77,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 .small { font-size: var(--fs-small); }
+.store-logo { width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em; }
+.store-name { white-space: nowrap; }
+.store-name .store-logo { margin-right: 0.45em; }
+.store-logo.phone-only { display: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: 12px; top: -40px; background: var(--text); color: #000; padding: 8px 14px; border-radius: 999px; z-index: 50; }
 .skip:focus { top: 12px; }
@@ -383,6 +387,10 @@ img[data-loaded="cached"] { opacity: 1; }
 .offers { display: flex; flex-direction: column; }
 .offer { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px 92px; align-items: center; gap: 14px; min-height: 60px; padding: 0 2px; position: relative; }
 .offer + .offer { border-top: 1px solid var(--rule); }
+.offer .s-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.offer .s-id > div { min-width: 0; }
+.offer .s-id .store-logo { width: 22px; height: 22px; }
+.offer.missing .store-logo { color: var(--faint); }
 .offer .s-name { font-weight: 500; }
 .offer .s-kind { color: var(--faint); font-size: 12px; }
 .offer .price { font-size: 16px; text-align: right; }
@@ -491,6 +499,7 @@ img[data-loaded="cached"] { opacity: 1; }
 @media (max-width: 1180px) {
   .row { grid-template-columns: 96px minmax(0, 1fr) 110px 56px 80px; }
   .row .store { display: none; }
+  .row .price .store-logo.phone-only { display: inline-block; margin-right: 6px; color: var(--muted); }
   .row .cover { width: 96px; height: 45px; }
   .wish-row { grid-template-columns: 96px minmax(0, 1fr) 130px 160px 36px; }
   .wish-row .cover { width: 96px; height: 45px; }
@@ -564,6 +573,9 @@ img[data-loaded="cached"] { opacity: 1; }
   .wish-row .w-target, .wish-row .w-status { grid-column: 1 / -1; }
   .offer { grid-template-columns: minmax(0, 1fr) auto 84px; }
   .offer .o-pct { display: none; }
+  /* No Buy button to leave room for. */
+  .offer.missing { grid-template-columns: minmax(0, 1fr) auto; }
+  .offer.missing > :last-child { display: none; }
   .form-row { grid-template-columns: 1fr; }
   .grid6 > .kpi { grid-column: span 3; }
   .grid6 > .kpi:first-child { grid-column: span 6; }

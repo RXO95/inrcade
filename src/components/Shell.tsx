@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Download, Flag, Flame, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
 import type { SteamHit } from '../../shared/types';
 import { api } from '../lib/api';
-import { addGames, loadCatalog, splitGiveaways, STORES, useCatalog, type Deal, type Game } from '../lib/catalog';
+import { addGames, loadCatalog, splitGiveaways, useCatalog, type Deal, type Game } from '../lib/catalog';
 import { inr, priceLabel } from '../lib/format';
 import { toast } from './Toasts';
 import { useAlerts } from '../lib/alerts';
@@ -14,6 +14,7 @@ import { CookieNotice, SignInButton, SignInDialog, TermsNotice } from './Consent
 
 export { SignInButton };
 import { useNow } from '../lib/useNow';
+import { StoreName } from './StoreLogo';
 
 export function Wordmark({ size = 26 }: { size?: number }) {
   return (
@@ -196,7 +197,9 @@ function SearchBox() {
                       {o.deal.game.image ? <img src={o.deal.game.image} alt="" width={64} height={30} /> : <span style={{ width: 64 }} />}
                       <span className="r-title">{o.deal.game.title}</span>
                       <span className="price">{priceLabel(o.deal.best)}</span>
-                      <span className="faint small">{STORES[o.deal.best.store].name}</span>
+                      <span className="faint small">
+                        <StoreName store={o.deal.best.store} />
+                      </span>
                     </>
                   ) : (
                     <>

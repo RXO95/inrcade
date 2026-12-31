@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAlerts } from '../lib/alerts';
-import { splitGiveaways, STORES, type CatalogData } from '../lib/catalog';
+import { splitGiveaways, type CatalogData } from '../lib/catalog';
 import { actions, useSaved } from '../lib/store';
 import { Cover, FreeAlertSwitch } from '../components/bits';
 import { CatalogGate } from '../components/Gate';
 import { fmtShort } from '../lib/format';
+import { StoreName } from '../components/StoreLogo';
 
 export default function Alerts() {
   return <CatalogGate title="Alerts">{(data) => <AlertsBody data={data} />}</CatalogGate>;
@@ -86,7 +87,7 @@ function AlertsBody({ data }: { data: CatalogData }) {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 500 }}>{g.title}</div>
                   <div className="muted small">
-                    {STORES[g.store].name} · {g.state === 'live' ? 'free now' : `from ${fmtShort(g.startsAt)}`}
+                    <StoreName store={g.store} /> · {g.state === 'live' ? 'free now' : `from ${fmtShort(g.startsAt)}`}
                   </div>
                 </div>
               </li>

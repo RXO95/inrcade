@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { STORES, type Deal } from '../lib/catalog';
 import { inr, priceLabel, timeLeft } from '../lib/format';
 import { Cover, GamePassTag, SteamScore, UpvoteButton, WishButton } from './bits';
+import { StoreLogo, StoreName } from './StoreLogo';
 
 /** Sales ending within this long say so in the list. */
 const ENDS_SOON = 3 * 86400_000;
@@ -40,9 +41,15 @@ export const DealRow = motion.create(
             )}
           </div>
         </div>
-        <div className="store">{STORES[best.store].name}</div>
+        <div className="store">
+          <StoreName store={best.store} />
+        </div>
         <div className="prices">
-          <span className="price">{priceLabel(best)}</span>
+          <span className="price">
+            {/* Phones have no room for the store column, so its logo stands in. */}
+            <StoreLogo store={best.store} label={STORES[best.store].name} className="phone-only" />
+            {priceLabel(best)}
+          </span>
           {best.price < base && <span className="was">{inr(base)}</span>}
         </div>
         <div className="pct">{pct > 0 ? <span className="pill pill-pos num">−{pct}%</span> : <span className="faint">—</span>}</div>

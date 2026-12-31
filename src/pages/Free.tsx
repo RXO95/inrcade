@@ -6,6 +6,7 @@ import { useNow } from '../lib/useNow';
 import { Cover, FreeAlertSwitch, RollingText, rise, stagger } from '../components/bits';
 import { GiveawayLink } from '../components/FreeTile';
 import { CatalogGate, useEntrance } from '../components/Gate';
+import { StoreName } from '../components/StoreLogo';
 
 function FreeBody({ data }: { data: CatalogData }) {
   const now = useNow(1000);
@@ -57,7 +58,7 @@ function FreeBody({ data }: { data: CatalogData }) {
                         <GiveawayLink g={g}>{g.title}</GiveawayLink>
                       </h3>
                       <p className="muted" style={{ marginTop: 4 }}>
-                        Free on {STORES[g.store].name}
+                        Free on <StoreName store={g.store} />
                         {g.worth ? (
                           <>
                             {' '}
@@ -103,7 +104,7 @@ function FreeBody({ data }: { data: CatalogData }) {
                       <GiveawayLink g={g}>{g.title}</GiveawayLink>
                     </h3>
                     <p className="muted" style={{ marginTop: 4 }}>
-                      {STORES[g.store].name}
+                      <StoreName store={g.store} />
                       {g.worth ? ` · usually ${inr(g.worth)}` : ''}
                     </p>
                   </div>
@@ -131,7 +132,7 @@ function FreeBody({ data }: { data: CatalogData }) {
                     <Cover src={g.image} />
                     <div style={{ marginTop: 8, fontWeight: 500 }}>{g.title}</div>
                     <div className="faint small">
-                      {STORES[g.store].name} · {fmtShort(g.startsAt)} to {fmtShort(g.endsAt)}
+                      <StoreName store={g.store} /> · {fmtShort(g.startsAt)} to {fmtShort(g.endsAt)}
                     </div>
                   </GiveawayLink>
                 </li>

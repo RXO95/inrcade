@@ -12,6 +12,7 @@ import { toast } from '../components/Toasts';
 import { Cover, WishButton } from '../components/bits';
 import { CatalogGate } from '../components/Gate';
 import { SignInButton } from '../components/Shell';
+import { StoreName } from '../components/StoreLogo';
 
 type Show = 'all' | 'hit' | 'waiting';
 
@@ -251,7 +252,9 @@ function WishlistBody({ data }: { data: CatalogData }) {
                       </div>
                       <div className="w-best">
                         <span className="price">{priceLabel(deal.best)}</span>
-                        <div className="faint small">{STORES[deal.best.store].name}</div>
+                        <div className="faint small">
+                          <StoreName store={deal.best.store} />
+                        </div>
                       </div>
                       <div className="w-target">
                         <TargetInput slug={slug} item={item} />

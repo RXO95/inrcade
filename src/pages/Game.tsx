@@ -13,6 +13,7 @@ import { CatalogGate, useEntrance } from '../components/Gate';
 import { PriceChart, rangeFor, useHistory, type Range } from '../components/PriceChart';
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
 import { toast } from '../components/Toasts';
+import { StoreLogo } from '../components/StoreLogo';
 import NotFound from './NotFound';
 import { GENRES, inGenre, tagKey } from '../../shared/genres';
 
@@ -49,14 +50,17 @@ function XboxOffer({ game }: { game: Game }) {
       <h3 id="console-h">On a console</h3>
       <ul className="offers">
         <li className={x ? 'offer' : 'offer missing'}>
-          <div style={{ minWidth: 0 }}>
-            <div className="s-name">Xbox</div>
-            <div className="s-kind">
-              {!x
-                ? 'Official store'
-                : [x.pc ? 'Also plays on PC with the same purchase' : 'Console version', left && `sale ends in ${left}`, old && `price as of ${fmtShort(x.checkedAt)}`]
-                    .filter(Boolean)
-                    .join(' · ')}
+          <div className="s-id">
+            <StoreLogo store="xbox" />
+            <div>
+              <div className="s-name">Xbox</div>
+              <div className="s-kind">
+                {!x
+                  ? 'Official store'
+                  : [x.pc ? 'Also plays on PC with the same purchase' : 'Console version', left && `sale ends in ${left}`, old && `price as of ${fmtShort(x.checkedAt)}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+              </div>
             </div>
           </div>
           {x ? <span className="price">{inr(x.price)}</span> : <span className="faint">{game.xboxChecked ? 'Not found on Xbox' : 'Checking soon'}</span>}
@@ -364,9 +368,12 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
                 const off = discountPct(o.price, base);
                 return (
                   <li key={o.store} className={i === 0 ? 'offer best' : 'offer'}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="s-name">{STORES[o.store].name}</div>
-                      <div className="s-kind">{offerNote(o)}</div>
+                    <div className="s-id">
+                      <StoreLogo store={o.store} />
+                      <div>
+                        <div className="s-name">{STORES[o.store].name}</div>
+                        <div className="s-kind">{offerNote(o)}</div>
+                      </div>
                     </div>
                     <span className="price">{priceLabel(o)}</span>
                     <span className="o-pct" style={{ textAlign: 'right' }}>
@@ -390,9 +397,12 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
               })}
               {game.gamePass && (
                 <li className="offer gp">
-                  <div style={{ minWidth: 0 }}>
-                    <div className="s-name">PC Game Pass</div>
-                    <div className="s-kind">Play it with a subscription instead of buying</div>
+                  <div className="s-id">
+                    <StoreLogo store="xbox" />
+                    <div>
+                      <div className="s-name">PC Game Pass</div>
+                      <div className="s-kind">Play it with a subscription instead of buying</div>
+                    </div>
                   </div>
                   <span className="price">Included</span>
                   <span className="o-pct" />
@@ -405,9 +415,12 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
                 .filter((id) => !game.offers.some((o) => o.store === id))
                 .map((id) => (
                   <li key={id} className="offer missing">
-                    <div style={{ minWidth: 0 }}>
-                      <div className="s-name">{STORES[id].name}</div>
-                      <div className="s-kind">{STORES[id].kind}</div>
+                    <div className="s-id">
+                      <StoreLogo store={id} />
+                      <div>
+                        <div className="s-name">{STORES[id].name}</div>
+                        <div className="s-kind">{STORES[id].kind}</div>
+                      </div>
                     </div>
                     <span className="faint">{missingNote(id, game)}</span>
                     <span className="o-pct" />

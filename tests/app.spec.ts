@@ -800,3 +800,18 @@ test('the Xbox price is shown apart from the PC stores and never becomes the bes
   expect(html).toContain('Elden Ring costs ₹2,274 on Xbox in India, 35% off the regular ₹3,499.');
   expect(html).toContain('"lowPrice":3299,"highPrice":3599,"offerCount":2');
 });
+
+test('stores are shown with their logos', async ({ page }, info) => {
+  await page.goto('/game/elden-ring');
+  // Every store row has one: four PC stores and Xbox.
+  await expect(page.locator('.offer .store-logo')).toHaveCount(5);
+  await page.goto('/deals');
+  const row = page.locator('.row').filter({ hasText: 'Alan Wake 2' });
+  // Phones have no store column, so the logo beside the price names the store.
+  const logo = row.getByRole('img', { name: 'Epic Games Store' });
+  if (info.project.name === 'phone') await expect(logo).toBeVisible();
+  else {
+    await expect(logo).toBeHidden();
+    await expect(row.locator('.store .store-logo')).toBeVisible();
+  }
+});

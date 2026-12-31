@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { STORES, type GiveawayWithState } from '../lib/catalog';
 import { fmtIST, inr, timeLeft } from '../lib/format';
 import { FadeImg, RollingText } from './bits';
+import { StoreName } from './StoreLogo';
 
 /** Our game page when we track the game, otherwise the store's own page. */
 export function GiveawayLink({ g, children, className, label }: { g: GiveawayWithState; children: React.ReactNode; className?: string; label?: string }) {
@@ -39,7 +40,7 @@ export function FreeTile({ g, now }: { g: GiveawayWithState; now: number }) {
           <GiveawayLink g={g}>{g.title}</GiveawayLink>
         </h3>
         <p className="worth small">
-          {STORES[g.store].name}
+          <StoreName store={g.store} />
           {g.worth ? (
             <>
               {' '}

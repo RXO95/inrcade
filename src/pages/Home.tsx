@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowBigUp } from 'lucide-react';
-import { splitGiveaways, STORES, type CatalogData, type Deal } from '../lib/catalog';
+import { splitGiveaways, type CatalogData, type Deal } from '../lib/catalog';
 import { inr, plural, priceLabel } from '../lib/format';
 import { useSaved } from '../lib/store';
 import { useVotes, hotDeals } from '../lib/votes';
@@ -11,6 +11,7 @@ import { DealRow, endsSoon } from '../components/DealRow';
 import { FreeTile } from '../components/FreeTile';
 import { CatalogGate, useEntrance } from '../components/Gate';
 import { SignInButton } from '../components/Shell';
+import { StoreName } from '../components/StoreLogo';
 
 function MiniList({ title, to, deals, empty, wide = false }: { title: string; to: string; deals: Deal[]; empty: string; wide?: boolean }) {
   return (
@@ -30,7 +31,9 @@ function MiniList({ title, to, deals, empty, wide = false }: { title: string; to
                 <Link to={`/game/${d.game.slug}`} className="row-link t">
                   {d.game.title}
                 </Link>
-                <div className="sub">{STORES[d.best.store].name}</div>
+                <div className="sub">
+                  <StoreName store={d.best.store} />
+                </div>
               </div>
               <div className="prices">
                 <span className="price">{priceLabel(d.best)}</span>
@@ -106,7 +109,7 @@ function HotDealsCard({ data, now }: { data: CatalogData; now: number }) {
                   {d.game.title}
                 </Link>
                 <div className="sub">
-                  {priceLabel(d.best)} on {STORES[d.best.store].name}
+                  {priceLabel(d.best)} on <StoreName store={d.best.store} />
                 </div>
               </div>
               <span className="num upvote-count" aria-label={plural(counts[d.game.slug] ?? 0, 'upvote')}>
