@@ -4,7 +4,7 @@
 // takes over. Addresses that don't exist answer 404.
 import { discountPct, fmtDate, fmtIST, inr, priceLabel, usd } from '../shared/format';
 import { GENRE_MIN_GAMES, GENRES, genreBySlug, inGenre } from '../shared/genres';
-import { gameDesc, gameTitle, genreDesc, genreTitle, genreWord, NOT_FOUND, PAGES, priceSummary, SITE, STORE_NAME } from '../shared/pages';
+import { gameDesc, gameTitle, genreDesc, genreTitle, genreWord, NOT_FOUND, PAGES, priceSummary, SITE, STORE_NAME, xboxUrl } from '../shared/pages';
 import type { Game, Offer } from '../shared/types';
 import { gameBySlug, offerListed } from './api';
 import type { Env } from './http';
@@ -150,6 +150,12 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
     const off = discountPct(o.price, g.base ?? o.base);
     return `<li><a href="${esc(o.url)}" rel="noopener noreferrer">${STORE_NAME[o.store]}</a><span class="num">${priceLabel(o)}${o.currency === 'USD' && o.priceMinor != null ? ` (${usd(o.priceMinor)})` : ''}${off > 0 ? `, ${off}% off` : ''}${o.endsAt ? `, until ${fmtIST(o.endsAt)}` : ''}</span></li>`;
   });
+  // Listed apart from the PC stores, and left out of the structured data, whose price is for the PC game.
+  const x = g.xbox;
+  const xboxOff = x ? discountPct(x.price, x.base) : 0;
+  const xbox = x
+    ? card('On Xbox', `<p class="muted">${esc(g.title)} costs ${inr(x.price)} on Xbox in India${xboxOff > 0 ? `, ${xboxOff}% off the regular ${inr(x.base)}` : ''}. ${x.pc ? 'The same purchase also plays on PC.' : 'This is the console version.'}</p><ul class="server-list"><li><a href="${xboxUrl(x.id)}" rel="noopener noreferrer">Xbox</a><span class="num">${inr(x.price)}${xboxOff > 0 ? `, ${xboxOff}% off` : ''}${x.endsAt ? `, until ${fmtIST(x.endsAt)}` : ''}</span></li></ul>`)
+    : '';
   return render(req, env, {
     path: `/game/${slug}`,
     title: gameTitle(g),
@@ -157,7 +163,8 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
     image: g.image,
     body:
       `<section class="card object"><div class="cover">${g.image ? `<img src="${esc(g.image)}" alt="">` : ''}</div><div><h1>${esc(g.title)}</h1><p class="meta">${about.join(' · ')}</p></div></section>` +
-      card('Where to buy', `<p class="muted">${esc(priceSummary(g))}${g.gamePass ? ' It is included with PC Game Pass.' : ''}</p><ul class="server-list">${offers.join('')}</ul>${g.trackedSince ? `<p class="note">Tracking its price since ${fmtDate(g.trackedSince)}.</p>` : ''}`),
+      card('Where to buy', `<p class="muted">${esc(priceSummary(g))}${g.gamePass ? ' It is included with PC Game Pass.' : ''}</p><ul class="server-list">${offers.join('')}</ul>${g.trackedSince ? `<p class="note">Tracking its price since ${fmtDate(g.trackedSince)}.</p>` : ''}`) +
+      xbox,
     data: [...productData(env, g), crumbs(env, [['Home', '/'], ...(genres[0] ? [[genres[0].name, `/genre/${genres[0].slug}`] as [string, string]] : []), [g.title, `/game/${slug}`]])],
   });
 }

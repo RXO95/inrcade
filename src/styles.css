@@ -389,6 +389,8 @@ img[data-loaded="cached"] { opacity: 1; }
 .offer.best .price { color: var(--accent); }
 .offer.missing .s-name { color: var(--muted); font-weight: 400; }
 .buy-foot { padding-top: 16px; color: var(--muted); }
+.card .console { border-top: 1px solid var(--rule); margin-top: 18px; padding-top: 16px; }
+.console h3 { font-size: 14px; font-weight: 600; }
 .offer .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); border-radius: 2px; transform-origin: left; }
 
 .chart-wrap { position: relative; }

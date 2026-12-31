@@ -774,3 +774,29 @@ test('prices are readable before the catalogue loads, and stay put when it does'
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page).toHaveTitle('Elden Ring price in India: ₹3,299 (8% off) · INRcade');
 });
+
+test('the Xbox price is shown apart from the PC stores and never becomes the best price', async ({ page, request }) => {
+  const shelf = () => page.getByRole('region', { name: 'On a console' });
+  await page.goto('/game/elden-ring');
+  await expect(shelf()).toContainText('₹2,274');
+  await expect(shelf()).toContainText('Console version · sale ends in');
+  await expect(shelf().getByRole('link', { name: 'Buy on Xbox' })).toHaveAttribute('href', 'https://www.xbox.com/en-IN/games/store/-/9XELDEN');
+  // Cheaper on Xbox, but the best PC price stays ₹3,299.
+  await expect(page.locator('.kpi').filter({ hasText: 'Best price today' })).toContainText('₹3,299');
+  await expect(page).toHaveTitle('Elden Ring price in India: ₹3,299 (8% off) · INRcade');
+
+  await page.goto('/game/hades');
+  await expect(shelf()).toContainText('Also plays on PC with the same purchase');
+  // Its sale ended after we last looked, so the regular price shows.
+  await page.goto('/game/dead-cells');
+  await expect(shelf()).toContainText('₹1,349');
+  await expect(shelf()).not.toContainText('₹540');
+  await page.goto('/game/hollow-knight');
+  await expect(shelf()).toContainText('Not found on Xbox');
+  await page.goto('/game/cyberpunk-2077');
+  await expect(shelf()).toContainText('Checking soon');
+
+  const html = await (await request.get('/game/elden-ring')).text();
+  expect(html).toContain('Elden Ring costs ₹2,274 on Xbox in India, 35% off the regular ₹3,499.');
+  expect(html).toContain('"lowPrice":3299,"highPrice":3599,"offerCount":2');
+});

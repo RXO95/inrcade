@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LayoutGroup, motion } from 'motion/react';
 import { BellRing, ExternalLink, Share2 } from 'lucide-react';
-import { gameTitle } from '../../shared/pages';
+import { gameTitle, xboxUrl } from '../../shared/pages';
 import type { PricePoint } from '../../shared/types';
 import { giveawayState, STORES, type CatalogData, type Game, type Offer, type StoreId } from '../lib/catalog';
 import { discountPct, fmtDate, fmtIST, fmtShort, inr, priceLabel, timeLeft, usd } from '../lib/format';
@@ -36,6 +36,42 @@ function missingNote(store: StoreId, game: Game) {
   if (store === 'steam' && !game.steamChecked) return 'Checking soon';
   if (store === 'epic') return 'Not in Epic’s current list';
   return 'Not sold here';
+}
+
+/** The console price, apart from the PC stores: it never counts towards the best price, deals or alerts. */
+function XboxOffer({ game }: { game: Game }) {
+  const x = game.xbox;
+  const off = x ? discountPct(x.price, x.base) : 0;
+  const left = x?.endsAt ? timeLeft(x.endsAt) : null;
+  const old = x && Date.now() - new Date(x.checkedAt).getTime() > 36 * 3600_000;
+  return (
+    <section className="console" aria-labelledby="console-h">
+      <h3 id="console-h">On a console</h3>
+      <ul className="offers">
+        <li className={x ? 'offer' : 'offer missing'}>
+          <div style={{ minWidth: 0 }}>
+            <div className="s-name">Xbox</div>
+            <div className="s-kind">
+              {!x
+                ? 'Official store'
+                : [x.pc ? 'Also plays on PC with the same purchase' : 'Console version', left && `sale ends in ${left}`, old && `price as of ${fmtShort(x.checkedAt)}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </div>
+          </div>
+          {x ? <span className="price">{inr(x.price)}</span> : <span className="faint">{game.xboxChecked ? 'Not found on Xbox' : 'Checking soon'}</span>}
+          <span className="o-pct" style={{ textAlign: 'right' }}>{x && (off > 0 ? <span className="pill pill-pos num">−{off}%</span> : <span className="faint">—</span>)}</span>
+          {x ? (
+            <a className="btn btn-sm" href={xboxUrl(x.id)} target="_blank" rel="noopener noreferrer" aria-label="Buy on Xbox (opens in a new tab)">
+              Buy <ExternalLink size={13} aria-hidden />
+            </a>
+          ) : (
+            <span />
+          )}
+        </li>
+      </ul>
+    </section>
+  );
 }
 
 /** The phone's share sheet where there is one (WhatsApp is a tap away); otherwise copy the link. */
@@ -381,7 +417,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
             </ul>
             <p className="buy-foot">
               {!home || best.store === home.store ? (
-                <>{homeName} is the cheapest store today.</>
+                <>{homeName} is the cheapest store for PC today.</>
               ) : (
                 <>
                   Buying on {STORES[best.store].name} instead of {homeName} saves about <span className="drop">{inr(home.price - best.price)}</span> today.
@@ -390,6 +426,7 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
               )}{' '}
               You pay the store directly at the price shown there; INRcade adds nothing and takes no commission.
             </p>
+            <XboxOffer game={game} />
           </motion.section>
 
           <AlertCard key={slug} slug={slug} best={best.price} seen={seen} />

@@ -15,7 +15,7 @@ export default function Terms() {
           <div className="prose">
             <h2>What INRcade is</h2>
             <p>
-              INRcade, run by {OPERATOR}, shows PC game prices from Steam, Epic Games Store, GOG and Microsoft Store in Indian rupees, with price history, alerts, reviews and
+              INRcade, run by {OPERATOR}, shows PC game prices from Steam, Epic Games Store, GOG and Microsoft Store in Indian rupees, plus Xbox console prices, with price history, alerts, reviews and
               comments. We don’t sell games. When you buy, you buy from the store, on the store’s website, under the store’s terms.
             </p>
 
@@ -29,7 +29,7 @@ export default function Terms() {
             <h2>Prices can be out of date</h2>
             <ul>
               <li>We check prices automatically, every 30 minutes to every few hours. A store can change its price in between, so always confirm it on the store before you pay.</li>
-              <li>Steam, Epic and Microsoft Store prices are what each store shows for India, including GST where the store includes it.</li>
+              <li>Steam, Epic, Microsoft Store and Xbox prices are what each store shows for India, including GST where the store includes it.</li>
               <li>
                 GOG charges Indian buyers in US dollars. We show an estimate in rupees, marked ≈. Your bank may add a currency conversion fee on top.
               </li>

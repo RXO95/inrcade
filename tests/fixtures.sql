@@ -93,3 +93,10 @@ INSERT INTO price_history (game_slug, store, date, price) VALUES
 ('elden-ring', 'microsoft', date('now'), 3299),
 ('lapsed-sale', 'epic', date('now', '-20 days'), 1899),
 ('lapsed-sale', 'epic', date('now', '-5 days'), 380);
+
+-- Xbox: a Play Anywhere game, a console-only one cheaper than any PC price, one whose sale ended after we last looked,
+-- and one Xbox doesn't sell. Cyberpunk 2077 hasn't been looked up.
+UPDATE games SET xbox_id = '9XHADES', xbox_price = 1592, xbox_base = 1592, xbox_pc = 1, xbox_checked_at = datetime('now') WHERE slug = 'hades';
+UPDATE games SET xbox_id = '9XELDEN', xbox_price = 2274, xbox_base = 3499, xbox_ends_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+7 days'), xbox_checked_at = datetime('now') WHERE slug = 'elden-ring';
+UPDATE games SET xbox_id = '9XDEAD', xbox_price = 540, xbox_base = 1349, xbox_ends_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'), xbox_checked_at = datetime('now', '-3 days') WHERE slug = 'dead-cells';
+UPDATE games SET xbox_id = '', xbox_checked_at = datetime('now') WHERE slug = 'hollow-knight';

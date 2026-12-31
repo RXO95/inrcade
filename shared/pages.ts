@@ -58,6 +58,9 @@ export const genreTitle = (g: Genre) => `${g.name} PC games: prices in India · 
 export const genreDesc = (g: Genre) =>
   `Compare prices for ${genreWord(g)} PC games in rupees across Steam, Epic Games, GOG and Microsoft Store. See what's on sale, price history, and get alerts when prices drop.`;
 
+/** An Xbox version's page on the Xbox store for India. */
+export const xboxUrl = (id: string) => `https://www.xbox.com/en-IN/games/store/-/${id}`;
+
 type Priced = Pick<Game, 'title' | 'offers' | 'base' | 'homeStore' | 'low'>;
 
 /** "Hades price in India: ₹549 (50% off) · INRcade" */

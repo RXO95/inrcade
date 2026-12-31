@@ -15,9 +15,16 @@
 
 const UA = 'INRcade price tracker (+https://inrcade.in)';
 
+/** A store answered with an error status. */
+export class StoreError extends Error {
+  constructor(host: string, readonly status: number) {
+    super(`${host} answered ${status}`);
+  }
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+  if (!res.ok) throw new StoreError(new URL(url).host, res.status);
   return (await res.json()) as T;
 }
 
@@ -310,32 +317,45 @@ export interface MsMatch {
   endsAt: string | null;
 }
 
+/** The game's Xbox console version. */
+export interface XboxMatch extends MsMatch {
+  pc: boolean; // Xbox Play Anywhere: the same purchase also plays on PC
+}
+
 interface MsAvailability {
   Actions?: string[];
-  Conditions?: { StartDate?: string; EndDate?: string };
+  RemediationRequired?: boolean; // only for people with a subscription, such as Game Pass
+  Conditions?: { StartDate?: string; EndDate?: string; ClientConditions?: { AllowedPlatforms?: { PlatformName: string }[] } };
   OrderManagementData?: { Price?: { CurrencyCode: string; ListPrice: number; MSRP: number } };
 }
 interface MsProduct {
   ProductId: string;
   ProductKind: string;
   LocalizedProperties: { ProductTitle: string }[];
-  Properties?: { Attributes?: { Name: string }[] };
+  Properties?: { Attributes?: { Name: string }[]; XboxConsoleGenCompatible?: string[] | null };
   DisplaySkuAvailabilities: { Sku: { Properties?: { Packages?: { PlatformDependencies?: { PlatformName: string }[] }[] } }; Availabilities: MsAvailability[] }[];
 }
 
-/** Sold for Windows PCs: a desktop package, or Xbox Play Anywhere (one purchase for Xbox and PC). */
-function msOnPc(p: MsProduct) {
-  if ((p.Properties?.Attributes ?? []).some((a) => a.Name === 'XPA')) return true;
-  return p.DisplaySkuAvailabilities.some((s) => (s.Sku.Properties?.Packages ?? []).some((pk) => (pk.PlatformDependencies ?? []).some((d) => d.PlatformName === 'Windows.Desktop')));
-}
+/** Xbox Play Anywhere: one purchase for Xbox and PC. */
+const msPlayAnywhere = (p: MsProduct) => (p.Properties?.Attributes ?? []).some((a) => a.Name === 'XPA');
 
-/** The price you can buy at right now, the regular price, and when a sale ends. */
-function msPrice(p: MsProduct, now = Date.now()) {
+const msRunsOn = (p: MsProduct, platform: string) =>
+  p.DisplaySkuAvailabilities.some((s) => (s.Sku.Properties?.Packages ?? []).some((pk) => (pk.PlatformDependencies ?? []).some((d) => d.PlatformName === platform)));
+
+/** Sold for Windows PCs: a desktop package, or Xbox Play Anywhere. */
+const msOnPc = (p: MsProduct) => msPlayAnywhere(p) || msRunsOn(p, 'Windows.Desktop');
+
+/** Sold for Xbox consoles. Editions carry no package of their own, only the list of consoles they play on. */
+const msOnXbox = (p: MsProduct) => (p.Properties?.XboxConsoleGenCompatible ?? []).length > 0 || msPlayAnywhere(p) || msRunsOn(p, 'Windows.Xbox');
+
+/** The price anyone can buy at right now, the regular price, and when a sale ends. `platform` keeps only what is sold for it. */
+function msPrice(p: MsProduct, platform?: string, now = Date.now()) {
   let best: { price: number; base: number; endsAt: string | null } | null = null;
   for (const s of p.DisplaySkuAvailabilities) {
     for (const a of s.Availabilities) {
       const pr = a.OrderManagementData?.Price;
-      if (!pr || pr.CurrencyCode !== 'INR' || !a.Actions?.includes('Purchase') || pr.ListPrice <= 0) continue;
+      if (!pr || pr.CurrencyCode !== 'INR' || !a.Actions?.includes('Purchase') || pr.ListPrice <= 0 || a.RemediationRequired) continue;
+      if (platform && !a.Conditions?.ClientConditions?.AllowedPlatforms?.some((x) => x.PlatformName === platform)) continue;
       const start = a.Conditions?.StartDate ? Date.parse(a.Conditions.StartDate) : 0;
       const end = a.Conditions?.EndDate ? Date.parse(a.Conditions.EndDate) : Infinity;
       if (start > now || end < now) continue;
@@ -348,35 +368,41 @@ function msPrice(p: MsProduct, now = Date.now()) {
 }
 
 /**
- * Finds the PC game on Microsoft Store India by exact title (or its Standard Edition) and prices it.
+ * Finds the game on Microsoft Store India by exact title (or its Standard Edition) and prices its PC and Xbox versions,
+ * which are often separate products with their own prices.
  * `family` is every product id for the game and its editions, which is how PC Game Pass lists it.
  */
-export async function msLookup(title: string): Promise<{ match: MsMatch | null; family: string[] }> {
+export async function msLookup(title: string): Promise<{ match: MsMatch | null; xbox: XboxMatch | null; family: string[] }> {
   type Suggest = { Results?: { Products: { ProductId: string; Title: string; Type: string }[] }[] };
   const s = await getJson<Suggest>(
     `https://displaycatalog.mp.microsoft.com/v7.0/productFamilies/autosuggest?market=IN&languages=en-IN&query=${encodeURIComponent(title)}&productFamilyNames=Games`,
   );
   const want = normalizeTitle(title);
-  const names = [want, `${want} standard edition`];
   // normalizeTitle leaves only letters, digits and spaces, so `want` is safe inside a pattern.
   const edition = new RegExp(`^${want}( [a-z0-9 ]*edition| for windows| windows| pc)?$`);
+  // The names the game itself goes by, best first: some publishers put the console in the title ("… for Xbox Series X|S").
+  const names = [new RegExp(`^${want}$`), new RegExp(`^${want} standard edition$`), new RegExp(`^${want}( standard edition)?( for)? xbox( one| series x s| one and xbox series x s| one xbox series x s)?$`)];
+  const rank = (t: string) => names.findIndex((n) => n.test(normalizeTitle(t)));
   const games = (s.Results ?? []).flatMap((r) => r.Products).filter((p) => p.Type === 'Game');
   const family = [...new Set(games.filter((p) => edition.test(normalizeTitle(p.Title))).map((p) => p.ProductId))];
   const ids = games
-    .filter((p) => names.includes(normalizeTitle(p.Title)))
-    .sort((a, b) => names.indexOf(normalizeTitle(a.Title)) - names.indexOf(normalizeTitle(b.Title)))
+    .filter((p) => rank(p.Title) >= 0)
+    .sort((a, b) => rank(a.Title) - rank(b.Title))
     .map((p) => p.ProductId)
     .slice(0, 4);
-  if (ids.length === 0) return { match: null, family };
+  if (ids.length === 0) return { match: null, xbox: null, family };
   const d = await getJson<{ Products: MsProduct[] }>(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.join(',')}&market=IN&languages=en-IN`);
-  // The base product is often unpriced and its Standard Edition carries the price; PC status can sit on either.
+  // The base product is often unpriced and its Standard Edition carries the price; what it plays on can sit on either.
   const products = ids.map((id) => d.Products.find((p) => p.ProductId === id)).filter((p): p is MsProduct => !!p);
-  if (!products.some(msOnPc)) return { match: null, family };
+  let match: MsMatch | null = null;
+  let xbox: XboxMatch | null = null;
   for (const p of products) {
-    const price = msPrice(p);
-    if (price && msOnPc(p)) return { match: { id: p.ProductId, ...price }, family };
+    const pcPrice = msOnPc(p) ? msPrice(p) : null;
+    if (pcPrice) match ??= { id: p.ProductId, ...pcPrice };
+    const xboxPrice = msOnXbox(p) ? msPrice(p, 'Windows.Xbox') : null;
+    if (xboxPrice) xbox ??= { id: p.ProductId, ...xboxPrice, pc: msPlayAnywhere(p) };
   }
-  return { match: null, family };
+  return { match, xbox, family };
 }
 
 /** Microsoft Store product ids of every PC game in PC Game Pass for India (about 500). */

@@ -2,7 +2,7 @@
 
 # INRcade
 
-**PC game prices in Indian rupees, compared across Steam, Epic Games Store, GOG and Microsoft Store.**
+**PC game prices in Indian rupees, compared across Steam, Epic Games Store, GOG and Microsoft Store, with Xbox prices alongside.**
 
 [**inrcade.in**](https://inrcade.in) · Live since November 2026 · Built and run by one developer
 

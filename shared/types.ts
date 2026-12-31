@@ -13,6 +13,16 @@ export interface Offer {
   checkedAt: string; // when we last saw this price
 }
 
+/** The Xbox console version. Never one of a game's `offers`, which are all prices for playing on a PC. */
+export interface XboxPrice {
+  id: string; // Microsoft Store product id
+  price: number; // whole rupees
+  base: number;
+  endsAt: string | null;
+  pc: boolean; // Xbox Play Anywhere: the same purchase also plays on PC
+  checkedAt: string;
+}
+
 export interface Game {
   slug: string;
   appId: number | null;
@@ -29,6 +39,8 @@ export interface Game {
   trackedSince: string | null; // first day we recorded a home-store price
   gogChecked: boolean; // false until the fetcher has looked the game up on GOG
   msChecked: boolean; // same, for Microsoft Store
+  xbox: XboxPrice | null; // null also when Xbox doesn't sell it
+  xboxChecked: boolean; // false until the fetcher has looked for an Xbox version
   steamChecked: boolean; // false for a game first seen on Epic until we have searched Steam for it
   rating: { up: number; down: number } | null; // Steam reviews recommending it or not, all languages
   gamePass: boolean; // included with PC Game Pass in India

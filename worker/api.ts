@@ -27,6 +27,9 @@ export const saleLapsed = (o: string) => `(${o}.price < ${o}.base AND (
 /** The price to show for an offer: its sale price, or its regular price once the sale has lapsed. */
 const priceNow = (o: string, col = 'price') => `CASE WHEN ${saleLapsed(o)} THEN ${o}.base${col === 'price' ? '' : '_minor'} ELSE ${o}.${col} END`;
 
+/** The Xbox sale ended after we last saw it, so its regular price is shown until the next check. */
+const XBOX_LAPSED = `(g.xbox_ends_at IS NOT NULL AND julianday(g.xbox_ends_at) <= julianday('now') AND julianday(g.xbox_checked_at) < julianday(g.xbox_ends_at))`;
+
 /** Epic prices come from a rotating feed; one not seen for 10 days is left out. */
 export const offerListed = (o: string) => `(${o}.store != 'epic' OR ${o}.updated_at > datetime('now', '-10 days'))`;
 
@@ -48,8 +51,12 @@ const GAME_JSON = `json_object(
     FROM o WHERE o.game_slug = g.slug ORDER BY o.price, o.rid))),
   'low', json(CASE WHEN g.low_price IS NOT NULL AND g.low_date IS NOT NULL THEN json_object('price', g.low_price, 'date', g.low_date) END),
   'trackedSince', g.tracked_since,
-  'gogChecked', json(CASE WHEN g.gog_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
-  'msChecked', json(CASE WHEN g.ms_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
+  'gogChecked', json(CASE WHEN g.gog_id IS NOT NULL THEN 'true' ELSE 'false' END),
+  'msChecked', json(CASE WHEN g.ms_id IS NOT NULL THEN 'true' ELSE 'false' END),
+  'xbox', json(CASE WHEN g.xbox_price IS NOT NULL THEN json_object('id', g.xbox_id, 'price', CASE WHEN ${XBOX_LAPSED} THEN g.xbox_base ELSE g.xbox_price END,
+    'base', g.xbox_base, 'endsAt', CASE WHEN g.xbox_ends_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now') THEN g.xbox_ends_at END,
+    'pc', json(CASE WHEN g.xbox_pc = 1 THEN 'true' ELSE 'false' END), 'checkedAt', strftime('%Y-%m-%dT%H:%M:%SZ', g.xbox_checked_at)) END),
+  'xboxChecked', json(CASE WHEN g.xbox_id IS NOT NULL THEN 'true' ELSE 'false' END),
   'steamChecked', json(CASE WHEN g.steam_app_id IS NOT NULL OR g.steam_checked_at IS NOT NULL THEN 'true' ELSE 'false' END),
   'rating', json(CASE WHEN g.steam_up IS NOT NULL AND g.steam_down IS NOT NULL THEN json_object('up', g.steam_up, 'down', g.steam_down) END),
   'gamePass', json(CASE WHEN g.game_pass = 1 THEN 'true' ELSE 'false' END))`;

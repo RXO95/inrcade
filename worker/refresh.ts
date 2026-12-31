@@ -7,7 +7,7 @@
 //                           and Steam lookups for games first seen on Epic
 // Epic prices arrive separately from a GitHub Action (worker/ingest.ts).
 import { TAG_NAMES } from '../shared/genres';
-import { epicGiveaways, gamePassIds, gogLookup, msLookup, normalizeTitle, steamFeatured, steamItems, steamPrices, steamSearch, steamTopSellers, usdToInr, type SteamItem } from './fetchers/sources';
+import { epicGiveaways, gamePassIds, gogLookup, msLookup, normalizeTitle, steamFeatured, steamItems, steamPrices, steamSearch, steamTopSellers, StoreError, usdToInr, type SteamItem } from './fetchers/sources';
 import { nowIso, today, type Env } from './http';
 
 const STEAM_BATCH = 50;
@@ -109,12 +109,44 @@ export async function titlesWithoutSteam(env: Env) {
 export const linkSteam = (env: Env, slug: string, appId: number) =>
   env.DB.prepare(`UPDATE games SET steam_app_id = ?, home_store = 'steam', steam_checked_at = NULL WHERE slug = ? AND steam_app_id IS NULL`).bind(appId, slug);
 
+/**
+ * Looks up a run's games at one store and saves each answer. A game the store can't answer for goes to the back of the
+ * queue (`skip`) instead of stopping this run and, by staying first, every run after it. When no lookup works, or the
+ * store asks us to slow down, the store is the problem: nothing is skipped and the next run tries the same games again.
+ */
+export async function lookUpEach<R extends { slug: string; title: string }, T>(
+  env: Env,
+  rows: R[],
+  lookup: (title: string) => Promise<T>,
+  save: (row: R, found: T) => D1PreparedStatement[],
+  skip: (row: R) => D1PreparedStatement,
+) {
+  const failed: { row: R; error: Error }[] = [];
+  let worked = 0;
+  for (const row of rows) {
+    let found: T;
+    try {
+      found = await lookup(row.title);
+    } catch (e) {
+      failed.push({ row, error: e as Error });
+      if (e instanceof StoreError && e.status === 429) throw e;
+      continue;
+    }
+    worked++;
+    await env.DB.batch(save(row, found));
+  }
+  if (failed.length === 0) return;
+  if (worked > 0) await env.DB.batch(failed.map((f) => skip(f.row)));
+  throw new Error(failed.map((f) => `${f.row.title}: ${f.error.message}`).join('; '));
+}
+
 export interface RefreshReport {
   steamUpdated: number;
   discovered: number;
   steamLinked: number;
   msChecked: number;
   msFound: number;
+  xboxFound: number;
   gamePass: number | null;
   details: number;
   gogChecked: number;
@@ -137,7 +169,7 @@ export function tasksFor(cron: string): Task[] {
 }
 
 export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<RefreshReport> {
-  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, gamePass: null, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
+  const report: RefreshReport = { steamUpdated: 0, discovered: 0, steamLinked: 0, msChecked: 0, msFound: 0, xboxFound: 0, gamePass: null, details: 0, gogChecked: 0, gogFound: 0, giveaways: 0, usdInr: null, errors: [] };
   /** Runs one step when its task is due (`null`: every run), recording failures instead of stopping. */
   const attempt = async (task: Task | null, what: string, fn: () => Promise<void>) => {
     if (task && !tasks.includes(task)) return;
@@ -301,13 +333,19 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
         .bind(GOG_PER_RUN)
         .all<{ slug: string; title: string }>()
     ).results;
-    for (const r of rows) {
-      report.gogChecked++;
-      const m = await gogLookup(r.title);
-      const stmts = [env.DB.prepare(`UPDATE games SET gog_id = ?, gog_checked_at = datetime('now') WHERE slug = ?`).bind(m?.id ?? 0, r.slug)];
-      if (m) {
+    await lookUpEach(
+      env,
+      rows,
+      (title) => {
+        report.gogChecked++;
+        return gogLookup(title);
+      },
+      (r, m) => {
+        const checked = env.DB.prepare(`UPDATE games SET gog_id = ?, gog_checked_at = datetime('now') WHERE slug = ?`).bind(m?.id ?? 0, r.slug);
+        if (!m) return [checked, env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'gog'`).bind(r.slug)];
         report.gogFound++;
-        stmts.push(
+        return [
+          checked,
           ...priceStatements(env, r.slug, 'gog', {
             price: Math.round((m.price / 100) * rate),
             base: Math.round((m.base / 100) * rate),
@@ -316,12 +354,10 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
             baseMinor: m.base,
             url: `https://www.gog.com/en/game/${m.slug}`,
           }),
-        );
-      } else {
-        stmts.push(env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'gog'`).bind(r.slug));
-      }
-      await env.DB.batch(stmts);
-    }
+        ];
+      },
+      (r) => env.DB.prepare(`UPDATE games SET gog_checked_at = datetime('now') WHERE slug = ?`).bind(r.slug),
+    );
   });
 
   // 5b. Games first seen on Epic: find them on Steam by exact title, so they get Steam prices too.
@@ -347,7 +383,7 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
     }
   });
 
-  // 5c. Microsoft Store: a few lookups a run, never-checked first, then the stalest.
+  // 5c. Microsoft Store, for PC and Xbox: a few lookups a run, never-checked first, then the stalest.
   await attempt('microsoft', 'microsoft', async () => {
     const onGamePass = new Set<string>(JSON.parse((await getMeta(env, 'game_pass_ids')) ?? '[]'));
     const rows = (
@@ -358,17 +394,33 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
         .bind(MS_PER_RUN)
         .all<{ slug: string; title: string }>()
     ).results;
-    for (const r of rows) {
-      report.msChecked++;
-      const { match: m, family } = await msLookup(r.title);
-      const stmts = [
-        env.DB.prepare(
-          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'), game_pass = ?3 WHERE slug = ?4`,
-        ).bind(m?.id ?? '', JSON.stringify(family), family.some((id) => onGamePass.has(id)) ? 1 : 0, r.slug),
-      ];
-      if (m) {
+    await lookUpEach(
+      env,
+      rows,
+      (title) => {
+        report.msChecked++;
+        return msLookup(title);
+      },
+      (r, { match: m, xbox: x, family }) => {
+        const checked = env.DB.prepare(
+          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'), game_pass = ?3,
+             xbox_id = ?5, xbox_price = ?6, xbox_base = ?7, xbox_ends_at = ?8, xbox_pc = ?9, xbox_checked_at = datetime('now') WHERE slug = ?4`,
+        ).bind(
+          m?.id ?? '',
+          JSON.stringify(family),
+          family.some((id) => onGamePass.has(id)) ? 1 : 0,
+          r.slug,
+          x?.id ?? '',
+          x ? Math.round(x.price) : null,
+          x ? Math.round(x.base) : null,
+          x?.endsAt ?? null,
+          x?.pc ? 1 : 0,
+        );
+        if (x) report.xboxFound++;
+        if (!m) return [checked, env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'microsoft'`).bind(r.slug)];
         report.msFound++;
-        stmts.push(
+        return [
+          checked,
           ...priceStatements(env, r.slug, 'microsoft', {
             price: Math.round(m.price),
             base: Math.round(m.base),
@@ -378,12 +430,10 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
             url: `https://apps.microsoft.com/detail/${m.id}?gl=IN`,
             endsAt: m.endsAt,
           }),
-        );
-      } else {
-        stmts.push(env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'microsoft'`).bind(r.slug));
-      }
-      await env.DB.batch(stmts);
-    }
+        ];
+      },
+      (r) => env.DB.prepare(`UPDATE games SET ms_checked_at = datetime('now') WHERE slug = ?`).bind(r.slug),
+    );
   });
 
   // 5d. PC Game Pass, once a day: the list of included games, then which of ours are on it.
