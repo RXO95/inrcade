@@ -2,7 +2,7 @@
 
 # INRcade
 
-**PC game prices in Indian rupees, compared across Steam, Epic Games Store, GOG and Microsoft Store, with Xbox prices alongside.**
+**PC game prices in Indian rupees, compared across Steam, Epic Games Store, GOG and Microsoft Store, plus every Xbox game sold in India for rupees.**
 
 [**inrcade.in**](https://inrcade.in) · Live since November 2026 · Built and run by one developer
 
@@ -64,7 +64,7 @@ flowchart LR
 | Back end | Cloudflare Workers (TypeScript), cron triggers |
 | Data | Cloudflare D1 (SQLite) with 10 migrations, Cloudflare KV |
 | Auth | Google OAuth 2.0 with PKCE, HTTP-only session cookies |
-| Jobs | Four cron schedules, plus a GitHub Actions workflow |
+| Jobs | Four cron schedules, plus two GitHub Actions workflows |
 | Testing | Playwright: 45 scenarios on desktop Chrome, a phone and Safari (135 runs) against a seeded test database |
 | Hosting | Cloudflare (custom domain, edge caching, Web Analytics) |
 

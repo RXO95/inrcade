@@ -26,11 +26,16 @@ function sameSecret(a: string, b: string) {
   return diff === 0;
 }
 
+/** For the GitHub Actions that post prices. */
+export function requireIngestSecret(req: Request, env: Env) {
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!env.INGEST_SECRET || !sameSecret(auth, `Bearer ${env.INGEST_SECRET}`)) throw new HttpError(401, 'Bad ingest secret.');
+}
+
 const MAX_OFFERS = 1000;
 
 export async function ingestEpic(req: Request, env: Env) {
-  const auth = req.headers.get('Authorization') ?? '';
-  if (!env.INGEST_SECRET || !sameSecret(auth, `Bearer ${env.INGEST_SECRET}`)) throw new HttpError(401, 'Bad ingest secret.');
+  requireIngestSecret(req, env);
   const { offers } = await readJson<{ offers?: EpicOffer[] }>(req);
   if (!Array.isArray(offers) || offers.length > MAX_OFFERS) throw new HttpError(400, `Send up to ${MAX_OFFERS} offers.`);
 

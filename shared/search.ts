@@ -141,8 +141,11 @@ function score(e: Entry<unknown>, typed: string[], typos: boolean): number | nul
   return worst === 0 && e.plain.startsWith(typed.join(' ')) ? 2 : 3 + worst;
 }
 
-/** The games matching `query`, best match first and then most reviewed. */
-export function search<T>(index: SearchIndex<T>, query: string, limit: number): T[] {
+/**
+ * The games matching `query`, best match first and then most reviewed. `strong` leaves out letters found inside other
+ * words and guesses at typos, for a second list shown under one that already has the answer.
+ */
+export function search<T>(index: SearchIndex<T>, query: string, limit: number, strong = false): T[] {
   const typed = words(query);
   if (typed.length === 0) return [];
   const spelled = spellOut(query).split(' ');
@@ -159,9 +162,9 @@ export function search<T>(index: SearchIndex<T>, query: string, limit: number): 
       .sort((a, b) => a.s - b.s || b.e.reviews - a.e.reviews);
     // "gta" means the games it stands for, not also every title with those letters somewhere inside.
     const short = typed.length === 1 && typed[0].length <= 4 && found.length > 0 && found[0].s <= INITIALS;
-    return (short ? found.filter((x) => x.s <= INITIALS) : found).slice(0, limit).map((x) => x.e.item);
+    return (short || strong ? found.filter((x) => x.s <= INITIALS) : found).slice(0, limit).map((x) => x.e.item);
   };
   const exact = run(false);
   // Guess at typos only when nothing matches as typed.
-  return exact.length ? exact : run(true);
+  return exact.length || strong ? exact : run(true);
 }

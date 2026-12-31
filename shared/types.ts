@@ -164,3 +164,38 @@ export const LIMITS = {
   commentMax: 2000,
   targetMax: 100000,
 } as const;
+
+/** A game sold on Xbox in India, from the daily list (worker/xbox.ts). `slug` is our page for its PC version, if any. */
+export interface XboxGame {
+  id: string;
+  path: string;
+  title: string;
+  developer: string | null;
+  image: string | null;
+  genre: string | null;
+  price: number;
+  base: number;
+  endsAt: string | null;
+  pc: 0 | 1; // Xbox Play Anywhere: the same purchase also plays on PC
+  ratings: number;
+  stars: number | null; // out of 5
+  released: string | null; // YYYY-MM-DD
+  slug: string | null;
+  checkedAt: string | null;
+}
+
+/** The same game in /api/xbox, which lists thousands: values only, in this order, without the picture. */
+export type XboxRow = [
+  id: string,
+  title: string,
+  developer: string | null,
+  genre: string | null,
+  price: number,
+  base: number,
+  endsAt: string | null,
+  pc: 0 | 1,
+  ratings: number,
+  stars: number | null,
+  released: string | null,
+  slug: string | null,
+];

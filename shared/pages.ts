@@ -1,8 +1,8 @@
 // Page titles and descriptions, used by the Worker (what crawlers and link previews get) and by the app (the tab's title),
 // so the two never disagree.
-import { discountPct, inr } from './format';
+import { discountPct, fmtDate, inr } from './format';
 import type { Genre } from './genres';
-import type { Game, StoreId } from './types';
+import type { Game, StoreId, XboxGame } from './types';
 
 export const SITE = 'INRcade';
 
@@ -42,6 +42,10 @@ export const PAGES: Record<string, PageInfo> = {
     title: 'PC games by genre: prices in India · INRcade',
     desc: 'Browse PC game prices in rupees by genre, from roguelikes and horror to RPGs and city builders, across Steam, Epic Games, GOG and Microsoft Store.',
   },
+  '/xbox': {
+    title: 'Xbox game prices in India, in rupees · INRcade',
+    desc: 'Xbox game prices in India, in rupees: new releases, pre-orders and today’s biggest discounts from the Xbox store. Filter by genre and price.',
+  },
   '/privacy': { title: 'Privacy Policy · INRcade', desc: 'What INRcade stores about you, why, and how to download or delete it.' },
   '/terms': { title: 'Terms of Service · INRcade', desc: 'The terms for using INRcade, a free PC game price comparison site for India.' },
   '/cookies': { title: 'Cookie Policy · INRcade', desc: 'The few essential cookies INRcade uses, and what each one is for.' },
@@ -60,6 +64,21 @@ export const genreDesc = (g: Genre) =>
 
 /** An Xbox version's page on the Xbox store for India. */
 export const xboxUrl = (id: string) => `https://www.xbox.com/en-IN/games/store/-/${id}`;
+
+/** Where Microsoft keeps store pictures; stored addresses leave this out. */
+export const XBOX_IMAGES = 'https://store-images.s-microsoft.com/image/';
+
+type XboxPriced = Pick<XboxGame, 'title' | 'price' | 'base' | 'released' | 'pc'>;
+/** Not out yet: sold as a pre-order. */
+export const isPreorder = (g: Pick<XboxGame, 'released'>, today = new Date().toISOString().slice(0, 10)) => !!g.released && g.released > today;
+export const xboxTitle = (g: XboxPriced) => {
+  const off = discountPct(g.price, g.base);
+  return `${g.title} Xbox price in India: ${inr(g.price)}${off > 0 ? ` (${off}% off)` : ''} · ${SITE}`;
+};
+export const xboxSummary = (g: XboxPriced) => {
+  const off = discountPct(g.price, g.base);
+  return `${g.title} costs ${inr(g.price)} on Xbox in India today${off > 0 ? `, ${off}% off the regular ${inr(g.base)}` : ''}.${isPreorder(g) ? ` It is a pre-order, out on ${fmtDate(g.released!)}.` : ''}${g.pc ? ' The same purchase also plays on PC.' : ''}`;
+};
 
 type Priced = Pick<Game, 'title' | 'offers' | 'base' | 'homeStore' | 'low'>;
 

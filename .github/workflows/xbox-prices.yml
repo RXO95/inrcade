@@ -1,0 +1,30 @@
+# Posts the list of Xbox games sold in India, with their prices, to INRcade once a day. It takes about two minutes.
+# A second scheduled time covers the first one being dropped by GitHub, which happens when it is busy.
+# Repository secrets: INRCADE_URL and INGEST_SECRET, as for the Epic prices.
+name: Xbox prices
+on:
+  schedule:
+    - cron: '40 1 * * *'
+    - cron: '40 13 * * *'
+  workflow_dispatch:
+concurrency: xbox-prices
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # runs the TypeScript file the script shares with the Worker
+      # Remembers which products aren't games, so most runs ask Microsoft about half as many.
+      - uses: actions/cache@v4
+        with:
+          path: xbox-seen.json
+          key: xbox-seen-${{ github.run_id }}
+          restore-keys: xbox-seen-
+      - run: node scripts/xbox-list.mjs
+        env:
+          INRCADE_URL: ${{ secrets.INRCADE_URL }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+          XBOX_STATE: xbox-seen.json

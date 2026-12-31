@@ -56,3 +56,10 @@ test('punctuation, accents and small typos do not matter', () => {
   expect(find('xyzzy')).toEqual([]);
   expect(find('™')).toEqual([]);
 });
+
+test('a second list shows only strong matches', () => {
+  const index = buildIndex([{ title: 'Outbreak: Shades of Horror', developer: null, rating: null }, { title: 'Hades II', developer: null, rating: null }], (g) => g);
+  expect(search(index, 'hades', 4).map((g) => g.title)).toEqual(['Hades II', 'Outbreak: Shades of Horror']);
+  expect(search(index, 'hades', 4, true).map((g) => g.title)).toEqual(['Hades II']);
+  expect(search(index, 'hadse', 4, true)).toEqual([]);
+});

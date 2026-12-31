@@ -12,6 +12,9 @@
 //    review score for 100 apps a request. Its search results (filter=topsellers, json=1) rank 6,600 games for India.
 //  - Steam's wishlist API (IWishlistService/GetWishlist) answers without a key for public profiles, and returns an
 //    empty response for private ones.
+import { msOnPc, msOnXbox, msPlayAnywhere, msPrice, normalizeTitle, type MsProduct } from '../../shared/microsoft';
+
+export { normalizeTitle };
 
 const UA = 'INRcade price tracker (+https://inrcade.in)';
 
@@ -283,15 +286,6 @@ export interface GogMatch {
   base: number; // cents, USD
 }
 
-export const normalizeTitle = (t: string) =>
-  t
-    .toLowerCase()
-    .replace(/[®™©]/g, '')
-    .replace(/[’']/g, '')
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
 /** Finds the game on GOG by exact (normalised) title and returns its USD price for India. */
 export async function gogLookup(title: string): Promise<GogMatch | null> {
   type R = { products?: { id: string; title: string; slug: string; price?: { finalMoney?: { amount: string; currency: string }; baseMoney?: { amount: string } } }[] };
@@ -320,51 +314,6 @@ export interface MsMatch {
 /** The game's Xbox console version. */
 export interface XboxMatch extends MsMatch {
   pc: boolean; // Xbox Play Anywhere: the same purchase also plays on PC
-}
-
-interface MsAvailability {
-  Actions?: string[];
-  RemediationRequired?: boolean; // only for people with a subscription, such as Game Pass
-  Conditions?: { StartDate?: string; EndDate?: string; ClientConditions?: { AllowedPlatforms?: { PlatformName: string }[] } };
-  OrderManagementData?: { Price?: { CurrencyCode: string; ListPrice: number; MSRP: number } };
-}
-interface MsProduct {
-  ProductId: string;
-  ProductKind: string;
-  LocalizedProperties: { ProductTitle: string }[];
-  Properties?: { Attributes?: { Name: string }[]; XboxConsoleGenCompatible?: string[] | null };
-  DisplaySkuAvailabilities: { Sku: { Properties?: { Packages?: { PlatformDependencies?: { PlatformName: string }[] }[] } }; Availabilities: MsAvailability[] }[];
-}
-
-/** Xbox Play Anywhere: one purchase for Xbox and PC. */
-const msPlayAnywhere = (p: MsProduct) => (p.Properties?.Attributes ?? []).some((a) => a.Name === 'XPA');
-
-const msRunsOn = (p: MsProduct, platform: string) =>
-  p.DisplaySkuAvailabilities.some((s) => (s.Sku.Properties?.Packages ?? []).some((pk) => (pk.PlatformDependencies ?? []).some((d) => d.PlatformName === platform)));
-
-/** Sold for Windows PCs: a desktop package, or Xbox Play Anywhere. */
-const msOnPc = (p: MsProduct) => msPlayAnywhere(p) || msRunsOn(p, 'Windows.Desktop');
-
-/** Sold for Xbox consoles. Editions carry no package of their own, only the list of consoles they play on. */
-const msOnXbox = (p: MsProduct) => (p.Properties?.XboxConsoleGenCompatible ?? []).length > 0 || msPlayAnywhere(p) || msRunsOn(p, 'Windows.Xbox');
-
-/** The price anyone can buy at right now, the regular price, and when a sale ends. `platform` keeps only what is sold for it. */
-function msPrice(p: MsProduct, platform?: string, now = Date.now()) {
-  let best: { price: number; base: number; endsAt: string | null } | null = null;
-  for (const s of p.DisplaySkuAvailabilities) {
-    for (const a of s.Availabilities) {
-      const pr = a.OrderManagementData?.Price;
-      if (!pr || pr.CurrencyCode !== 'INR' || !a.Actions?.includes('Purchase') || pr.ListPrice <= 0 || a.RemediationRequired) continue;
-      if (platform && !a.Conditions?.ClientConditions?.AllowedPlatforms?.some((x) => x.PlatformName === platform)) continue;
-      const start = a.Conditions?.StartDate ? Date.parse(a.Conditions.StartDate) : 0;
-      const end = a.Conditions?.EndDate ? Date.parse(a.Conditions.EndDate) : Infinity;
-      if (start > now || end < now) continue;
-      if (!best || pr.ListPrice < best.price) {
-        best = { price: pr.ListPrice, base: Math.max(pr.MSRP, pr.ListPrice), endsAt: pr.ListPrice < pr.MSRP && end < Date.parse('9000-01-01') ? new Date(end).toISOString() : null };
-      }
-    }
-  }
-  return best;
 }
 
 /**

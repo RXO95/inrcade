@@ -82,9 +82,14 @@ function DealsBody({ data }: { data: CatalogData }) {
         <div>
           <h1>Deals</h1>
         </div>
-        <Link to="/genres" className="btn">
-          Browse by genre
-        </Link>
+        <div className="title-links">
+          <Link to="/xbox" className="btn">
+            Xbox games
+          </Link>
+          <Link to="/genres" className="btn">
+            Browse by genre
+          </Link>
+        </div>
       </div>
 
       <LayoutGroup>

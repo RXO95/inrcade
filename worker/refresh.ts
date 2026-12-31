@@ -402,25 +402,23 @@ export async function refresh(env: Env, tasks: Task[] = ALL_TASKS): Promise<Refr
         return msLookup(title);
       },
       (r, { match: m, xbox: x, family }) => {
-        const checked = env.DB.prepare(
-          `UPDATE games SET ms_id = ?1, ms_family = ?2, ms_checked_at = datetime('now'), game_pass = ?3,
-             xbox_id = ?5, xbox_price = ?6, xbox_base = ?7, xbox_ends_at = ?8, xbox_pc = ?9, xbox_checked_at = datetime('now') WHERE slug = ?4`,
-        ).bind(
+        const checked = env.DB.prepare(`UPDATE games SET ms_id = ?, ms_family = ?, ms_checked_at = datetime('now'), game_pass = ? WHERE slug = ?`).bind(
           m?.id ?? '',
           JSON.stringify(family),
           family.some((id) => onGamePass.has(id)) ? 1 : 0,
           r.slug,
-          x?.id ?? '',
-          x ? Math.round(x.price) : null,
-          x ? Math.round(x.base) : null,
-          x?.endsAt ?? null,
-          x?.pc ? 1 : 0,
         );
+        // Finding nothing here doesn't clear a price that the daily Xbox list (worker/xbox.ts) has for this game.
+        const onXbox = env.DB.prepare(
+          `UPDATE games SET xbox_id = ?2, xbox_price = ?3, xbox_base = ?4, xbox_ends_at = ?5, xbox_pc = ?6, xbox_checked_at = datetime('now')
+           WHERE slug = ?1 AND (?3 IS NOT NULL OR NOT EXISTS (SELECT 1 FROM xbox_games WHERE game_slug = ?1))`,
+        ).bind(r.slug, x?.id ?? '', x ? Math.round(x.price) : null, x ? Math.round(x.base) : null, x?.endsAt ?? null, x?.pc ? 1 : 0);
         if (x) report.xboxFound++;
-        if (!m) return [checked, env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'microsoft'`).bind(r.slug)];
+        if (!m) return [checked, onXbox, env.DB.prepare(`DELETE FROM offers WHERE game_slug = ? AND store = 'microsoft'`).bind(r.slug)];
         report.msFound++;
         return [
           checked,
+          onXbox,
           ...priceStatements(env, r.slug, 'microsoft', {
             price: Math.round(m.price),
             base: Math.round(m.base),

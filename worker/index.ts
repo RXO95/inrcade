@@ -7,12 +7,18 @@ import { page, robots, sitemap } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
 import { secure } from './secure';
+import { finishXbox, ingestXbox, xboxCovers, xboxGame, xboxList } from './xbox';
 
 type Handler = (req: Request, env: Env, params: string[]) => Promise<Response>;
 
 // [method, path pattern, handler]. Patterns capture one path segment per group.
 const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/catalog$/, (_r, env) => api.catalog(env)],
+  ['GET', /^\/api\/xbox$/, (_r, env) => xboxList(env)],
+  ['GET', /^\/api\/xbox\/covers$/, (r, env) => xboxCovers(r, env)],
+  ['GET', /^\/api\/xbox\/([a-zA-Z0-9]{12})$/, (_r, env, [id]) => xboxGame(env, id)],
+  ['POST', /^\/api\/ingest\/xbox$/, (r, env) => ingestXbox(r, env)],
+  ['POST', /^\/api\/ingest\/xbox\/finish$/, (r, env) => finishXbox(r, env)],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/history$/, (_r, env, [slug]) => api.history(env, slug)],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (_r, env, [slug]) => api.listReviews(env, slug)],
   ['POST', /^\/api\/games\/([a-z0-9-]+)\/reviews$/, (r, env, [slug]) => api.postReview(r, env, slug)],

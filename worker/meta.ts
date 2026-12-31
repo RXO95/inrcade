@@ -4,11 +4,12 @@
 // takes over. Addresses that don't exist answer 404.
 import { discountPct, fmtDate, fmtIST, inr, priceLabel, usd } from '../shared/format';
 import { GENRE_MIN_GAMES, GENRES, genreBySlug, inGenre } from '../shared/genres';
-import { gameDesc, gameTitle, genreDesc, genreTitle, genreWord, NOT_FOUND, PAGES, priceSummary, SITE, STORE_NAME, xboxUrl } from '../shared/pages';
+import { gameDesc, gameTitle, genreDesc, genreTitle, genreWord, NOT_FOUND, PAGES, priceSummary, SITE, STORE_NAME, isPreorder, xboxSummary, xboxTitle, xboxUrl } from '../shared/pages';
 import type { Game, Offer } from '../shared/types';
 import { gameBySlug, offerListed } from './api';
 import type { Env } from './http';
 import { getLists, type Listed, type Lists } from './lists';
+import { xboxById, xboxTop } from './xbox';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** JSON for a <script> block: "<" is escaped so no title can close the tag. */
@@ -32,6 +33,7 @@ function frame(body: string) {
   const links = [
     ['/', 'Home'],
     ['/deals', 'Deals'],
+    ['/xbox', 'Xbox games'],
     ['/hot-deals', 'Hot deals'],
     ['/free', 'Free games'],
     ['/genres', 'Genres'],
@@ -169,6 +171,43 @@ export async function gamePage(req: Request, env: Env, slug: string): Promise<Re
   });
 }
 
+/** A game's page on the Xbox side. One that we also price for PC has its own page there, which search engines should prefer. */
+export async function xboxPage(req: Request, env: Env, path: string): Promise<Response> {
+  const g = await xboxById(env, path.slice(-12));
+  if (!g) return notFoundPage(req, env);
+  const off = discountPct(g.price, g.base);
+  const url = new URL(`/xbox/${g.path}`, env.APP_URL).toString();
+  return render(req, env, {
+    path: g.slug ? `/game/${g.slug}` : `/xbox/${g.path}`,
+    title: xboxTitle(g),
+    desc: `${xboxSummary(g)} See the price in rupees and when the sale ends.`,
+    image: g.image,
+    body:
+      `<section class="card object"><div class="cover">${g.image ? `<img src="${esc(g.image)}?w=640" alt="">` : ''}</div><div><h1>${esc(g.title)}</h1><p class="meta">${[g.developer, g.genre, g.released && fmtDate(g.released)].filter(Boolean).map((x) => esc(x!)).join(' · ')}</p></div></section>` +
+      card('Where to buy', `<p class="muted">${esc(xboxSummary(g))}</p><ul class="server-list"><li><a href="${xboxUrl(g.id)}" rel="noopener noreferrer">Xbox</a><span class="num">${inr(g.price)}${off > 0 ? `, ${off}% off` : ''}${g.endsAt ? `, until ${fmtIST(g.endsAt)}` : ''}</span></li></ul>`),
+    data: [
+      {
+        '@type': 'Product',
+        name: g.title,
+        description: xboxSummary(g),
+        category: 'Xbox game',
+        url,
+        ...(g.image ? { image: g.image } : {}),
+        ...(g.developer ? { brand: { '@type': 'Brand', name: g.developer } } : {}),
+        offers: {
+          '@type': 'Offer',
+          price: g.price,
+          priceCurrency: 'INR',
+          availability: `https://schema.org/${isPreorder(g) ? 'PreOrder' : 'InStock'}`,
+          url: xboxUrl(g.id),
+          seller: { '@type': 'Organization', name: 'Xbox' },
+        },
+      },
+      crumbs(env, [['Home', '/'], ['Xbox games', '/xbox'], [g.title, `/xbox/${g.path}`]]),
+    ],
+  });
+}
+
 export async function genrePage(req: Request, env: Env, slug: string): Promise<Response> {
   const g = genreBySlug.get(slug);
   if (!g) return notFoundPage(req, env);
@@ -191,6 +230,14 @@ export async function genrePage(req: Request, env: Env, slug: string): Promise<R
 /** The app's fixed pages (shared/pages.ts). */
 export async function fixedPage(req: Request, env: Env, path: string): Promise<Response> {
   const page = { path, ...PAGES[path] };
+  if (path === '/xbox') {
+    const x = await xboxTop(env);
+    const items = x.top.map((g) => {
+      const off = discountPct(g.price, g.base);
+      return `<li><a href="${g.slug ? `/game/${g.slug}` : `/xbox/${g.path}`}">${esc(g.title)}</a><span class="num">${inr(g.price)}${off > 0 ? `, ${off}% off ${inr(g.base)}` : ''}</span></li>`;
+    });
+    return render(req, env, { ...page, body: heading('Xbox games', PAGES[path].desc) + card(`${x.games} games, ${x.onSale} on sale`, `<ul class="server-list">${items.join('')}</ul>`) });
+  }
   if (!['/', '/deals', '/free', '/genres', '/hot-deals'].includes(path)) return render(req, env, page);
   const lists = await getLists(env);
   const live = giveawayList(lists, true);
@@ -230,6 +277,8 @@ export async function page(req: Request, env: Env, path: string): Promise<Respon
   try {
     const game = path.match(/^\/game\/([a-z0-9-]+)$/);
     if (game) return await gamePage(req, env, game[1]);
+    const xbox = path.match(/^\/xbox\/([a-z0-9-]+)$/);
+    if (xbox) return await xboxPage(req, env, xbox[1]);
     const genre = path.match(/^\/genre\/([a-z0-9-]+)$/);
     if (genre) return await genrePage(req, env, genre[1]);
     if (Object.hasOwn(PAGES, path)) return await fixedPage(req, env, path);
@@ -252,12 +301,18 @@ export async function sitemap(env: Env): Promise<Response> {
     `SELECT g.slug, (SELECT MAX(date) FROM price_history h WHERE h.game_slug = g.slug) AS changed
      FROM games g WHERE EXISTS (SELECT 1 FROM offers o WHERE o.game_slug = g.slug AND ${offerListed('o')}) ORDER BY g.slug`,
   ).all<{ slug: string; changed: string | null }>();
+  // Xbox games with a page of their own that enough people have rated: thousands of others are barely known, and
+  // crawlers have limited patience for a site this size. D1 joins the text to spare the Worker's CPU.
+  const xbox = await env.DB.prepare(`SELECT group_concat('<url><loc>' || ?1 || path || '</loc></url>', char(10)) AS v FROM xbox_games WHERE game_slug IS NULL AND ratings >= 50`)
+    .bind(esc(new URL('/xbox/', env.APP_URL).toString()))
+    .first<{ v: string | null }>();
   const { genres } = await getLists(env);
   const url = (path: string) => esc(new URL(path, env.APP_URL).toString());
   const entries = [
     ...Object.keys(PAGES).filter((p) => !PAGES[p].noindex).map((p) => `<url><loc>${url(p)}</loc></url>`),
     ...GENRES.filter((g) => (genres[g.slug]?.games ?? 0) >= GENRE_MIN_GAMES).map((g) => `<url><loc>${url(`/genre/${g.slug}`)}</loc></url>`),
     ...games.results.map((g) => `<url><loc>${url(`/game/${g.slug}`)}</loc>${g.changed ? `<lastmod>${g.changed}</lastmod>` : ''}</url>`),
+    ...(xbox?.v ? [xbox.v] : []),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
   const res = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=21600' } });
@@ -267,6 +322,6 @@ export async function sitemap(env: Env): Promise<Response> {
 
 /** Points crawlers at the sitemap. Pages need the catalogue and game APIs to render, so crawlers may read those. */
 export function robots(env: Env): Response {
-  const body = `User-agent: *\nAllow: /api/catalog\nAllow: /api/games/\nDisallow: /api/\nDisallow: /moderation\n\nSitemap: ${new URL('/sitemap.xml', env.APP_URL)}\n`;
+  const body = `User-agent: *\nAllow: /api/catalog\nAllow: /api/games/\nAllow: /api/xbox\nDisallow: /api/\nDisallow: /moderation\n\nSitemap: ${new URL('/sitemap.xml', env.APP_URL)}\n`;
   return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
 }

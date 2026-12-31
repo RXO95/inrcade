@@ -100,3 +100,13 @@ UPDATE games SET xbox_id = '9XHADES', xbox_price = 1592, xbox_base = 1592, xbox_
 UPDATE games SET xbox_id = '9XELDEN', xbox_price = 2274, xbox_base = 3499, xbox_ends_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+7 days'), xbox_checked_at = datetime('now') WHERE slug = 'elden-ring';
 UPDATE games SET xbox_id = '9XDEAD', xbox_price = 540, xbox_base = 1349, xbox_ends_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'), xbox_checked_at = datetime('now', '-3 days') WHERE slug = 'dead-cells';
 UPDATE games SET xbox_id = '', xbox_checked_at = datetime('now') WHERE slug = 'hollow-knight';
+
+-- The Xbox list: a console-only game, one on sale, one whose sale ended since the list was made, a pre-order, and one we
+-- also have for PC.
+INSERT INTO xbox_games (id, path, title, developer, image, genre, price, base, ends_at, pc, released, ratings, stars, game_slug) VALUES
+('9TESTGTA6000', 'grand-theft-auto-vi-9testgta6000', 'Grand Theft Auto VI', 'Rockstar Games', 'apps.1', 'Action & adventure', 5999, 5999, NULL, 0, '2026-11-19', 2946, 4.3, NULL),
+('9TESTFORZA00', 'horizon-racer-9testforza00', 'Horizon Racer', 'Test Studio', NULL, 'Racing & flying', 1000, 4000, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+2 days'), 1, '2021-11-09', 900, 4.6, NULL),
+('9TESTLAPSED0', 'lapsed-console-sale-9testlapsed0', 'Lapsed Console Sale', 'Test Studio', NULL, 'Shooter', 325, 1300, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour'), 0, '2015-10-27', 80, 3.2, NULL),
+('9TESTPREORD0', 'tomorrows-game-9testpreord0', 'Tomorrow’s Game', 'Test Studio', NULL, 'Shooter', 4999, 4999, NULL, 0, '2090-01-01', 0, NULL, NULL),
+('9XHADES00000', 'hades-9xhades00000', 'Hades', 'Supergiant Games', NULL, 'Action & adventure', 1592, 1592, NULL, 1, '2021-08-13', 5000, 4.7, 'hades');
+INSERT INTO meta (key, value) VALUES ('xbox_ingested_at', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 hours'));

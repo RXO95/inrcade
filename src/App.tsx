@@ -16,6 +16,7 @@ import Cookies from './pages/Cookies';
 import Moderation from './pages/Moderation';
 import Genres, { GenrePage } from './pages/Genres';
 import HotDeals from './pages/HotDeals';
+import Xbox, { XboxGamePage } from './pages/Xbox';
 import { PAGES } from '../shared/pages';
 import { serverPage } from './lib/serverPage';
 
@@ -43,6 +44,8 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/deals" element={<Deals />} />
             <Route path="/game/:slug" element={<GamePage />} />
+            <Route path="/xbox" element={<Xbox />} />
+            <Route path="/xbox/:path" element={<XboxGamePage />} />
             <Route path="/hot-deals" element={<HotDeals />} />
             <Route path="/free" element={<Free />} />
             <Route path="/genres" element={<Genres />} />

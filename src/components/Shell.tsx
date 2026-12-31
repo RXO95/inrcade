@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Download, Flag, Flame, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
+import { Bell, Download, Flag, Flame, Gamepad2, Gift, Heart, House, LogOut, Search, Shapes, Tag, Trash2 } from 'lucide-react';
 import type { SteamHit } from '../../shared/types';
 import { api } from '../lib/api';
 import { addGames, loadCatalog, splitGiveaways, useCatalog, type Deal, type Game } from '../lib/catalog';
@@ -14,7 +14,8 @@ import { CookieNotice, SignInButton, SignInDialog, TermsNotice } from './Consent
 
 export { SignInButton };
 import { useNow } from '../lib/useNow';
-import { StoreName } from './StoreLogo';
+import { StoreLogo, StoreName } from './StoreLogo';
+import { useCovers, useXbox, xboxLink, type XboxListed } from '../lib/xbox';
 import { buildIndex, hasNickname, search, spellOut } from '../../shared/search';
 
 export function Wordmark({ size = 26 }: { size?: number }) {
@@ -37,7 +38,7 @@ function NavItem({ to, icon, label, count, hovered, setHovered }: { to: string; 
   );
 }
 
-type Option = { kind: 'game'; deal: Deal } | { kind: 'steam'; hit: SteamHit };
+type Option = { kind: 'game'; deal: Deal } | { kind: 'xbox'; game: XboxListed } | { kind: 'steam'; hit: SteamHit };
 
 /** What to ask Steam: the search as typed, or with a nickname written out ("cod" finds nothing useful there). */
 const steamTerm = (term: string) => (hasNickname(term) ? spellOut(term) : term);
@@ -57,6 +58,9 @@ function SearchBox() {
   const searching = term !== '';
   // Built on the first search, not on every visit.
   const index = useMemo(() => (searching && deals ? buildIndex(deals, (d) => d.game) : []), [searching, deals]);
+  const xbox = useXbox(searching);
+  // Those with a PC page here are found through it; it shows the Xbox price too.
+  const consoleIndex = useMemo(() => (xbox.status === 'ready' ? buildIndex(xbox.games.filter((g) => !g.slug), (g) => g) : []), [xbox]);
 
   // Steam's own search, for games we don't track yet. Debounced; only for 3+ characters.
   useEffect(() => {
@@ -88,8 +92,10 @@ function SearchBox() {
     }
     const known = new Set(ours.map((d) => d.game.appId));
     const fromSteam = (steam?.q === term ? steam.hits : []).filter((h) => !h.slug && !known.has(h.appId) && h.price != null).slice(0, 4);
-    return [...ours.map((deal): Option => ({ kind: 'game', deal })), ...fromSteam.map((hit): Option => ({ kind: 'steam', hit }))];
-  }, [term, deals, index, steam]);
+    const onXbox = search(consoleIndex, term, ours.length ? 4 : 6, ours.length > 0);
+    return [...ours.map((deal): Option => ({ kind: 'game', deal })), ...onXbox.map((game): Option => ({ kind: 'xbox', game })), ...fromSteam.map((hit): Option => ({ kind: 'steam', hit }))];
+  }, [term, deals, index, consoleIndex, steam]);
+  const cover = useCovers(options.flatMap((o) => (o.kind === 'xbox' ? [o.game.id] : [])));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,6 +120,11 @@ function SearchBox() {
       navigate(`/game/${o.deal.game.slug}`);
       return;
     }
+    if (o.kind === 'xbox') {
+      close();
+      navigate(xboxLink(o.game));
+      return;
+    }
     if (!requireSignIn(`Sign in to start tracking ${o.hit.title}.`)) return;
     setAdding(o.hit.appId);
     try {
@@ -131,6 +142,7 @@ function SearchBox() {
   };
 
   const showList = open && term.length > 0;
+  const firstXbox = options.findIndex((o) => o.kind === 'xbox');
   const firstSteam = options.findIndex((o) => o.kind === 'steam');
   const searchingSteam = term.length >= 3 && steam?.q !== term;
 
@@ -184,11 +196,16 @@ function SearchBox() {
           >
             {options.length === 0 && (
               <li className="r-empty" role="presentation">
-                {!deals ? 'Loading games…' : searchingSteam ? 'Searching Steam…' : term.length < 3 ? 'Keep typing to search Steam too.' : `No game matches “${term}”.`}
+                {!deals || xbox.status === 'loading' ? 'Loading games…' : searchingSteam ? 'Searching Steam…' : term.length < 3 ? 'Keep typing to search Steam too.' : `No game matches “${term}”.`}
               </li>
             )}
             {options.map((o, i) => (
-              <Fragment key={o.kind === 'game' ? o.deal.game.slug : `steam-${o.hit.appId}`}>
+              <Fragment key={o.kind === 'game' ? o.deal.game.slug : o.kind === 'xbox' ? o.game.id : `steam-${o.hit.appId}`}>
+                {i === firstXbox && (
+                  <li className="r-group" role="presentation">
+                    On Xbox
+                  </li>
+                )}
                 {i === firstSteam && (
                   <li className="r-group" role="presentation">
                     On Steam, not tracked yet
@@ -212,6 +229,18 @@ function SearchBox() {
                       <span className="price">{priceLabel(o.deal.best)}</span>
                       <span className="faint small">
                         <StoreName store={o.deal.best.store} />
+                      </span>
+                    </>
+                  ) : o.kind === 'xbox' ? (
+                    <>
+                      {cover(o.game.id) ? <img src={cover(o.game.id)!} alt="" width={64} height={30} /> : <span style={{ width: 64 }} />}
+                      <span className="r-title">{o.game.title}</span>
+                      <span className="price">{inr(o.game.price)}</span>
+                      <span className="faint small">
+                        <span className="store-name">
+                          <StoreLogo store="xbox" />
+                          <span>Xbox</span>
+                        </span>
                       </span>
                     </>
                   ) : (
@@ -367,6 +396,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <nav className="nav" onMouseLeave={() => setHovered(null)} onBlur={() => setHovered(null)}>
           <NavItem to="/" icon={<House size={17} />} label="Home" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/deals" icon={<Tag size={17} />} label="Deals" hovered={hovered} setHovered={setHovered} />
+          <NavItem to="/xbox" icon={<Gamepad2 size={17} />} label="Xbox games" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/hot-deals" icon={<Flame size={17} />} label="Hot deals" hovered={hovered} setHovered={setHovered} />
           <NavItem to="/free" icon={<Gift size={17} />} label="Free games" count={liveFree} hovered={hovered} setHovered={setHovered} />
           <NavItem to="/genres" icon={<Shapes size={17} />} label="Genres" hovered={hovered} setHovered={setHovered} />

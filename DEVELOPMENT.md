@@ -18,6 +18,7 @@ One Cloudflare Worker does everything, on the free plan:
 | Steam details | Developer, year, cover, the tags genre pages use, and the share of positive Steam reviews (shown in Steam's own words: Very Positive, Mixed…), 100 games a request, refreshed weekly | Steam's store browse API (`IStoreBrowseService/GetItems`); its `appreviews` endpoint redirects servers away |
 | Steam wishlists | The games on a player's public Steam wishlist, when they import it | `IWishlistService/GetWishlist`; a custom profile name is turned into a Steam id from the profile's XML |
 | Xbox | INR prices for the console version, from the same lookup. Stored on the game (`xbox_*` columns), never in `offers`, so it can't become a PC best price | The same catalogue. Prices only subscribers get are left out |
+| All Xbox games | Every game Xbox sells in India for rupees (about 15,000), checked twice a day at most, for `/xbox` and search. In a table of its own, `xbox_games`; the ones we also have for PC link to that page. Editions are left out when the game itself is listed, and free games aren't listed | Product ids from Xbox's sitemap for India, prices from the same catalogue |
 | PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
 
 An Epic or Microsoft sale price is replaced by the regular price once its end date passes without the store confirming a price since; an Epic discount with no end date is too, once the feed hasn't listed the game for 36 hours. History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
@@ -83,6 +84,8 @@ npm test                # Playwright, desktop and phone, on a throwaway database
    - The *Epic prices* workflow is scheduled hourly (GitHub skips some scheduled runs when busy). Run it once by hand from the Actions tab.
 
    Locally: `INRCADE_URL=http://localhost:8787 INGEST_SECRET=local-dev-ingest-secret node scripts/epic-feed.mjs`
+
+   The *Xbox prices* workflow uses the same two secrets and runs twice a day. Run it once by hand too: `/xbox` is empty until then. Locally, use `scripts/xbox-list.mjs` the same way (Node 24, about two minutes).
 8. **Moderators:**
    - Sign in on the live site.
    - From the menu under your picture, choose **Download my data**, and copy `googleAccountId` from the file.
@@ -113,6 +116,7 @@ Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, st
 | `shared/pages.ts` | Titles and descriptions for every page. A new page must be added here, or its address answers 404 |
 | `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
 | `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
+| `worker/xbox.ts`, `scripts/xbox-list.mjs`, `shared/microsoft.ts`, `.github/workflows/xbox-prices.yml` | The list of every Xbox game: built by the Action, stored and served by the Worker, shown by `src/pages/Xbox.tsx` |
 | `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
 | `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
 | `shared/types.ts` | API shapes, used by both sides |
