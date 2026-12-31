@@ -4,11 +4,14 @@ import type { Media } from '../shared/types';
 import { steamMedia, xboxMedia } from './fetchers/sources';
 import { HttpError, json, type Env } from './http';
 
+// Raise this, and the one in src/components/Gallery.tsx, when the answer changes, so kept copies of the old one aren't used.
+const VERSION = 2;
+
 const EMPTY: Media = { videos: [], shots: [] };
 
 async function cached(env: Env, path: string, load: () => Promise<Media>) {
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(new URL(path, env.APP_URL));
+  const key = new Request(new URL(`${path}?v=${VERSION}`, env.APP_URL));
   const hit = await cache.match(key);
   if (hit) return json(await hit.json(), { headers: { 'Cache-Control': 'public, max-age=3600' } });
   let media: Media;

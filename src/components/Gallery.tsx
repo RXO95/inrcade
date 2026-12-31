@@ -8,6 +8,8 @@ import { FadeImg } from './bits';
 
 type Item = { kind: 'video'; title: string; poster: string | null; src: string } | { kind: 'shot'; title: string; thumb: string; full: string };
 
+// Matches the one in worker/media.ts: a new number skips answers the browser kept from before a change.
+const VERSION = 2;
 const HLS_TYPE = 'application/vnd.apple.mpegurl';
 
 /** Plays a stream: by itself where the browser can, otherwise with hls.js, fetched only then. */
@@ -80,7 +82,7 @@ export function Gallery({ from, title }: { from: string; title: string }) {
     let live = true;
     setMedia(null);
     // Decoration: if it can't be loaded, the page does without.
-    api<Media>(from)
+    api<Media>(`${from}?v=${VERSION}`)
       .then((m) => live && setMedia(m))
       .catch(() => live && setMedia({ videos: [], shots: [] }));
     return () => {

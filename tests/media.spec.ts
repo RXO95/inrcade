@@ -60,12 +60,28 @@ test('Xbox: screenshots, and only trailers on the server that still has them', a
   });
 });
 
+test('Xbox: a screenshot listed for several devices is shown once', async () => {
+  const picture = '//store-images.s-microsoft.com/image/apps.';
+  const sells = (...shots: [on: string | undefined, file: string][]) => {
+    const Images = shots.map(([ImagePositionInfo, file]) => ({ ImagePurpose: 'Screenshot', ImagePositionInfo, Uri: picture + file }));
+    globalThis.fetch = async () => Response.json({ Products: [{ LocalizedProperties: [{ ProductTitle: 'X', Images }] }] });
+  };
+  const files = async () => (await xboxMedia('9NP019G7NZXT')).shots.map((s) => s.full.match(/apps\.(\w+)/)![1]);
+
+  sells(['Desktop/1', 'a'], ['Xbox/1', 'a'], ['Desktop/2', 'pc'], ['Xbox/2', 'b']);
+  expect(await files()).toEqual(['a', 'b']);
+  sells(['Desktop/1', 'a'], ['Mobile/1', 'a'], ['Desktop/2', 'b']); // none for Xbox: whatever there is
+  expect(await files()).toEqual(['a', 'b']);
+  sells([undefined, 'a'], [undefined, 'a']);
+  expect(await files()).toEqual(['a']);
+});
+
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 async function withMedia(page: Page, videos: number, shots = 2) {
   const cdn = 'https://shared.akamai.steamstatic.com/test';
   await page.route(`${cdn}/**`, (r) => r.fulfill({ contentType: 'image/png', body: PIXEL }));
   await page.route('https://video.akamai.steamstatic.com/**', (r) => r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }));
-  await page.route('**/media', (r) =>
+  await page.route(/\/media\?v=\d+$/, (r) =>
     r.fulfill({
       json: {
         videos: Array.from({ length: videos }, (_, i) => ({ title: `Trailer ${i + 1}`, poster: `${cdn}/p${i}.png`, src: `https://video.akamai.steamstatic.com/${i}.m3u8` })),

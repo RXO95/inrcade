@@ -390,8 +390,11 @@ export async function xboxMedia(id: string): Promise<Media> {
   const videos = (about?.CMSVideos ?? []).flatMap((v) =>
     v.HLS?.startsWith('https://cdn.trailers.xboxservices.com/') ? [{ title: v.Caption || 'Trailer', poster: picture(v.PreviewImage?.Uri, 600), src: v.HLS }] : [],
   );
-  const shots = (about?.Images ?? []).flatMap((i) => {
-    const [thumb, full] = i.ImagePurpose === 'Screenshot' ? [picture(i.Uri, 600), picture(i.Uri, 1600)] : [null, null];
+  // A game sold for several devices lists its screenshots once for each ("Desktop/1", "Xbox/1"), often the same files.
+  const all = (about?.Images ?? []).filter((i) => i.ImagePurpose === 'Screenshot');
+  const forXbox = all.filter((i) => i.ImagePositionInfo?.startsWith('Xbox/'));
+  const shots = [...new Set((forXbox.length ? forXbox : all).map((i) => i.Uri))].flatMap((uri) => {
+    const [thumb, full] = [picture(uri, 600), picture(uri, 1600)];
     return thumb && full ? [{ thumb, full }] : [];
   });
   return { videos: videos.slice(0, MAX_VIDEOS), shots: shots.slice(0, MAX_SHOTS) };
