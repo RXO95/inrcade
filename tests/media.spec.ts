@@ -118,6 +118,31 @@ test('a trailer that won’t play says so and offers YouTube', async ({ page }) 
   await expect(viewer.getByRole('link', { name: /Find the trailer on YouTube/ })).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=Hades%20trailer');
 });
 
+test('a trailer starts sharp, and the quality menu holds for the next one', async ({ page }, info) => {
+  await withMedia(page, 2);
+  const at = (bitrate: number, size: string, name: string) => `#EXT-X-STREAM-INF:BANDWIDTH=${bitrate},RESOLUTION=${size}\n${name}.m3u8\n`;
+  const master = '#EXTM3U\n' + at(250_000, '320x180', 'q180') + at(3_300_000, '1280x720', 'q720') + at(4_600_000, '1920x1080', 'low1080') + at(5_900_000, '1920x1080', 'q1080');
+  const asked: string[] = [];
+  await page.route('https://video.akamai.steamstatic.com/**', (r) => {
+    const name = r.request().url().split('/').pop()!;
+    if (/^\d/.test(name)) return r.fulfill({ contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' }, body: master });
+    asked.push(name); // left unanswered: which quality is asked for is what matters here
+  });
+  await page.goto('/game/hades');
+  await page.getByRole('button', { name: 'Play trailer: Trailer 1' }).click();
+  const menu = page.getByRole('combobox', { name: 'Video quality' });
+  await expect(menu).toHaveValue('auto');
+  await expect(menu.getByRole('option')).toHaveText(['Auto', '1080p', '720p', '180p']);
+  await expect.poll(() => asked[0]).toBe(info.project.name === 'phone' ? 'q720.m3u8' : 'q1080.m3u8');
+
+  await menu.selectOption('180p');
+  await expect(menu).toHaveValue('180');
+  asked.length = 0;
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(menu).toHaveValue('180');
+  await expect.poll(() => asked[0]).toBe('q180.m3u8');
+});
+
 test('an Xbox game has them too, with a YouTube link when there is no trailer', async ({ page }) => {
   await withMedia(page, 0);
   await page.goto('/xbox/grand-theft-auto-vi-9testgta6000');

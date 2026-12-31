@@ -118,7 +118,7 @@ Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, st
 | `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
 | `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
 | `worker/xbox.ts`, `scripts/xbox-list.mjs`, `shared/microsoft.ts`, `.github/workflows/xbox-prices.yml` | The list of every Xbox game: built by the Action, stored and served by the Worker, shown by `src/pages/Xbox.tsx` |
-| `worker/media.ts`, `src/components/Gallery.tsx` | Trailers and screenshots on game pages. hls.js is fetched only when a browser that needs it plays a trailer |
+| `worker/media.ts`, `src/components/Gallery.tsx` | Trailers and screenshots on game pages. hls.js is fetched only when someone plays a trailer; it starts at 1080p (720p on phones) and gives the quality menu |
 | `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
 | `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
 | `shared/types.ts` | API shapes, used by both sides |
