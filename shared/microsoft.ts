@@ -23,7 +23,7 @@ interface MsAvailability {
 export interface MsProduct {
   ProductId: string;
   ProductKind: string;
-  LocalizedProperties: { ProductTitle: string; DeveloperName?: string; PublisherName?: string; Images?: { ImagePurpose: string; Uri: string }[] }[];
+  LocalizedProperties: { ProductTitle: string; DeveloperName?: string; PublisherName?: string; Images?: { ImagePurpose: string; Uri: string }[]; CMSVideos?: { HLS?: string | null; Caption?: string; PreviewImage?: { Uri?: string } | null }[] }[];
   MarketProperties?: { OriginalReleaseDate?: string; UsageData?: { AggregateTimeSpan: string; AverageRating: number; RatingCount: number }[] }[];
   Properties?: { Category?: string; Attributes?: { Name: string }[]; XboxConsoleGenCompatible?: string[] | null };
   DisplaySkuAvailabilities: { Sku: { Properties?: { Packages?: { PlatformDependencies?: { PlatformName: string }[] }[] } }; Availabilities: MsAvailability[] }[];

@@ -19,6 +19,7 @@ One Cloudflare Worker does everything, on the free plan:
 | Steam wishlists | The games on a player's public Steam wishlist, when they import it | `IWishlistService/GetWishlist`; a custom profile name is turned into a Steam id from the profile's XML |
 | Xbox | INR prices for the console version, from the same lookup. Stored on the game (`xbox_*` columns), never in `offers`, so it can't become a PC best price | The same catalogue. Prices only subscribers get are left out |
 | All Xbox games | Every game Xbox sells in India for rupees (about 15,000), checked twice a day at most, for `/xbox` and search. In a table of its own, `xbox_games`; the ones we also have for PC link to that page. Editions are left out when the game itself is listed, and free games aren't listed | Product ids from Xbox's sitemap for India, prices from the same catalogue |
+| Trailers and screenshots | Asked of the store when a game page opens and kept at Cloudflare's edge for a day; only addresses are handled, nothing is stored. Up to 3 trailers (HLS) and 12 screenshots, without those Steam marks as not for all ages | Steam's `GetItems`, then Microsoft's catalogue. Most Xbox trailers listed there are on a server that no longer has them, so those are left out and the page links to a YouTube search instead |
 | PC Game Pass | Which games are included with PC Game Pass in India, refreshed daily | The "All PC Games" list from `catalog.gamepass.com/sigls`, matched to the Microsoft Store ids of each game and its editions |
 
 An Epic or Microsoft sale price is replaced by the regular price once its end date passes without the store confirming a price since; an Epic discount with no end date is too, once the feed hasn't listed the game for 36 hours. History starts the day the fetcher first runs. "Lowest recorded" flags appear once a game has 30 days of history. Each game's chart follows its *home store*: Steam, or Epic for games we only know from Epic. An Epic price not seen in the feed for 10 days is hidden, and one older than a day and a half says "price as of". Games first seen on Epic are looked up on Steam; when they're found there, Steam becomes their home store.
@@ -117,6 +118,7 @@ Free-plan limits that matter: 100,000 Worker requests a day (bundled scripts, st
 | `worker/moderation.ts` | Reported posts queue: keep or remove (moderators only) |
 | `worker/ingest.ts`, `scripts/epic-feed.mjs`, `.github/workflows/epic-prices.yml` | Epic prices: fetched by the Action, posted to the Worker |
 | `worker/xbox.ts`, `scripts/xbox-list.mjs`, `shared/microsoft.ts`, `.github/workflows/xbox-prices.yml` | The list of every Xbox game: built by the Action, stored and served by the Worker, shown by `src/pages/Xbox.tsx` |
+| `worker/media.ts`, `src/components/Gallery.tsx` | Trailers and screenshots on game pages. hls.js is fetched only when a browser that needs it plays a trailer |
 | `worker/fetchers/sources.ts` | Steam, GOG, Microsoft, Epic giveaways and exchange-rate calls |
 | `worker/refresh.ts` | What one fetcher run does, kept inside free-plan limits |
 | `shared/types.ts` | API shapes, used by both sides |

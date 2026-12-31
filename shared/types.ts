@@ -199,3 +199,9 @@ export type XboxRow = [
   released: string | null,
   slug: string | null,
 ];
+
+/** What a game looks like: addresses on the store's own servers. */
+export interface Media {
+  videos: { title: string; poster: string | null; src: string }[]; // src is an HLS playlist
+  shots: { thumb: string; full: string }[];
+}

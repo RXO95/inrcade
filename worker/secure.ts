@@ -5,6 +5,10 @@ import type { Env } from './http';
 const BEACON_HOST = 'https://static.cloudflareinsights.com';
 const BEACON_REPORT = 'https://cloudflareinsights.com';
 
+// Trailers stream from the stores (worker/fetchers/sources.ts), and only when someone presses play. Browsers that can't
+// play a stream by themselves get it through hls.js, which fetches the pieces and feeds them to the video as a blob.
+const TRAILERS = 'https://video.akamai.steamstatic.com https://cdn.trailers.xboxservices.com';
+
 function policy(secure: boolean) {
   return [
     "default-src 'self'",
@@ -14,7 +18,8 @@ function policy(secure: boolean) {
     // Game covers and avatars come from the stores and Google; all over HTTPS.
     "img-src 'self' data: https:",
     "font-src 'self'",
-    `connect-src 'self' ${BEACON_REPORT}`,
+    `connect-src 'self' ${BEACON_REPORT} ${TRAILERS}`,
+    `media-src 'self' blob: ${TRAILERS}`,
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

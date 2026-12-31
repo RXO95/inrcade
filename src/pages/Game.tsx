@@ -14,6 +14,7 @@ import { PriceChart, rangeFor, useHistory, type Range } from '../components/Pric
 import { Comments, Reviews, useComments, useReviews } from '../components/Talk';
 import { toast } from '../components/Toasts';
 import { StoreLogo } from '../components/StoreLogo';
+import { Gallery } from '../components/Gallery';
 import NotFound from './NotFound';
 import { GENRES, inGenre, tagKey } from '../../shared/genres';
 
@@ -443,6 +444,8 @@ function GameBody({ data, slug }: { data: CatalogData; slug: string }) {
           </motion.section>
 
           <AlertCard key={slug} slug={slug} best={best.price} seen={seen} />
+
+          <Gallery from={`/api/games/${slug}/media`} title={game.title} />
 
           <motion.section className="card span6" variants={rise} aria-labelledby="hist-h">
             <div className="card-head" style={{ alignItems: 'center', flexWrap: 'wrap' }}>

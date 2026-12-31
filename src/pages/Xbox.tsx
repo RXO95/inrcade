@@ -4,6 +4,7 @@ import { ExternalLink, Star } from 'lucide-react';
 import type { XboxGame } from '../../shared/types';
 import { isPreorder, xboxTitle, xboxUrl } from '../../shared/pages';
 import { Cover } from '../components/bits';
+import { Gallery } from '../components/Gallery';
 import { SkeletonRows } from '../components/Gate';
 import { ShowMore, usePaged } from '../components/ShowMore';
 import { StoreLogo } from '../components/StoreLogo';
@@ -294,6 +295,7 @@ export function XboxGamePage() {
           We don’t have a PC store price for this game. You pay Xbox directly at the price shown there; INRcade adds nothing and takes no commission.
         </p>
       </section>
+      <Gallery from={`/api/xbox/${game.id}/media`} title={game.title} />
       <p className="note">
         <Link to="/xbox" className="genre-link">
           See all Xbox games

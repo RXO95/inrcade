@@ -64,7 +64,7 @@ export default function Terms() {
 
             <h2>Names and pictures</h2>
             <p>
-              Game names, cover art, store names and logos belong to their owners and are shown only to identify the games and stores. INRcade isn’t affiliated with or endorsed by
+              Game names, cover art, screenshots, trailers, store names and logos belong to their owners and are shown only to identify the games and stores. INRcade isn’t affiliated with or endorsed by
               Steam, Valve, Epic Games, GOG or Microsoft.
             </p>
 

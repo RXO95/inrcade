@@ -13,6 +13,7 @@
 //  - Steam's wishlist API (IWishlistService/GetWishlist) answers without a key for public profiles, and returns an
 //    empty response for private ones.
 import { msOnPc, msOnXbox, msPlayAnywhere, msPrice, normalizeTitle, type MsProduct } from '../../shared/microsoft';
+import type { Media } from '../../shared/types';
 
 export { normalizeTitle };
 
@@ -185,6 +186,30 @@ export async function steamItems(appIds: number[], tagNames: Record<number, stri
   return out;
 }
 
+const MAX_VIDEOS = 3;
+const MAX_SHOTS = 12;
+
+/** A game's trailers and screenshots, leaving out what Steam marks as not for all ages. */
+export async function steamMedia(appId: number): Promise<Media> {
+  type Trailer = { trailer_name?: string; all_ages?: boolean; screenshot_medium?: string; adaptive_trailers?: { cdn_path: string; encoding: string }[] };
+  type Item = { trailers?: { highlights?: Trailer[]; other_trailers?: Trailer[] }; screenshots?: { all_ages_screenshots?: { filename: string }[] } };
+  const input = { ids: [{ appid: appId }], context: { language: 'english', country_code: 'IN' }, data_request: { include_trailers: true, include_screenshots: true } };
+  const d = await getJson<{ response?: { store_items?: Item[] } }>(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`);
+  const item = d.response?.store_items?.[0];
+  const pictures = 'https://shared.akamai.steamstatic.com/store_item_assets/';
+  const videos = [...(item?.trailers?.highlights ?? []), ...(item?.trailers?.other_trailers ?? [])].flatMap((t) => {
+    const hls = t.adaptive_trailers?.find((a) => a.encoding === 'hls_h264');
+    if (!hls || t.all_ages === false) return [];
+    return [{ title: t.trailer_name || 'Trailer', poster: t.screenshot_medium ? `${pictures}steam/apps/${t.screenshot_medium}` : null, src: `https://video.akamai.steamstatic.com/store_trailers/${hls.cdn_path}` }];
+  });
+  const shots = (item?.screenshots?.all_ages_screenshots ?? []).map(({ filename }) => ({
+    // Steam keeps smaller copies beside the original, whose files run to a megabyte.
+    thumb: pictures + filename.replace(/\.jpg/, '.600x338.jpg'),
+    full: pictures + filename.replace(/\.jpg/, '.1920x1080.jpg'),
+  }));
+  return { videos: videos.slice(0, MAX_VIDEOS), shots: shots.slice(0, MAX_SHOTS) };
+}
+
 /** The 64-bit Steam id behind a custom profile name (steamcommunity.com/id/<name>), or null if there's no such profile. */
 export async function steamVanityId(name: string): Promise<string | null> {
   const res = await fetch(`https://steamcommunity.com/id/${encodeURIComponent(name)}/?xml=1`, { headers: { 'User-Agent': UA } });
@@ -352,6 +377,24 @@ export async function msLookup(title: string): Promise<{ match: MsMatch | null; 
     if (xboxPrice) xbox ??= { id: p.ProductId, ...xboxPrice, pc: msPlayAnywhere(p) };
   }
   return { match, xbox, family };
+}
+
+/**
+ * An Xbox game's trailers and screenshots. Most trailers the catalogue lists are on a server that no longer has them
+ * (cdn-dynmedia-1.microsoft.com answered 404 for all of 196 tried on 31 Dec 2026), so only the newer server's count.
+ */
+export async function xboxMedia(id: string): Promise<Media> {
+  const d = await getJson<{ Products: MsProduct[] }>(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${encodeURIComponent(id)}&market=IN&languages=en-IN`);
+  const about = d.Products[0]?.LocalizedProperties[0];
+  const picture = (uri: string | undefined, width: number) => (uri?.startsWith('//store-images.s-microsoft.com/') ? `https:${uri}?w=${width}` : null);
+  const videos = (about?.CMSVideos ?? []).flatMap((v) =>
+    v.HLS?.startsWith('https://cdn.trailers.xboxservices.com/') ? [{ title: v.Caption || 'Trailer', poster: picture(v.PreviewImage?.Uri, 600), src: v.HLS }] : [],
+  );
+  const shots = (about?.Images ?? []).flatMap((i) => {
+    const [thumb, full] = i.ImagePurpose === 'Screenshot' ? [picture(i.Uri, 600), picture(i.Uri, 1600)] : [null, null];
+    return thumb && full ? [{ thumb, full }] : [];
+  });
+  return { videos: videos.slice(0, MAX_VIDEOS), shots: shots.slice(0, MAX_SHOTS) };
 }
 
 /** Microsoft Store product ids of every PC game in PC Game Pass for India (about 500). */

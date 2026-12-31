@@ -3,6 +3,7 @@ import { devLogin, googleCallback, googleStart, signOut } from './auth';
 import { assertSameOrigin, HttpError, json, type Env } from './http';
 import { ingestEpic } from './ingest';
 import { saveLists } from './lists';
+import { gameMedia, xboxGameMedia } from './media';
 import { page, robots, sitemap } from './meta';
 import { moderate, reportQueue } from './moderation';
 import { refresh, tasksFor } from './refresh';
@@ -17,6 +18,8 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/xbox$/, (_r, env) => xboxList(env)],
   ['GET', /^\/api\/xbox\/covers$/, (r, env) => xboxCovers(r, env)],
   ['GET', /^\/api\/xbox\/([a-zA-Z0-9]{12})$/, (_r, env, [id]) => xboxGame(env, id)],
+  ['GET', /^\/api\/xbox\/([a-zA-Z0-9]{12})\/media$/, (_r, env, [id]) => xboxGameMedia(env, id)],
+  ['GET', /^\/api\/games\/([a-z0-9-]+)\/media$/, (_r, env, [slug]) => gameMedia(env, slug)],
   ['POST', /^\/api\/ingest\/xbox$/, (r, env) => ingestXbox(r, env)],
   ['POST', /^\/api\/ingest\/xbox\/finish$/, (r, env) => finishXbox(r, env)],
   ['GET', /^\/api\/games\/([a-z0-9-]+)\/history$/, (_r, env, [slug]) => api.history(env, slug)],

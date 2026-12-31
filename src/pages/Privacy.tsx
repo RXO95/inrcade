@@ -51,7 +51,7 @@ export default function Privacy() {
                 <strong>Google</strong> handles sign-in.
               </li>
               <li>
-                <strong>Steam, Epic Games, Microsoft and GOG</strong>: game pictures load from their servers, which see your IP address. When you click Buy or Claim you leave
+                <strong>Steam, Epic Games, Microsoft and GOG</strong>: game pictures load from their servers, and so do trailers when you play one. Those servers see your IP address. When you click Buy or Claim you leave
                 INRcade for that store, and its own privacy policy applies.
               </li>
             </ul>

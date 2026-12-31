@@ -8,6 +8,8 @@ export interface Env {
   DEV_LOGIN?: string;
   /** "1" only in .dev.vars: enables POST /api/dev/refresh to run the fetcher on demand. */
   DEV_REFRESH?: string;
+  /** "1" only in the test server: pages don't ask the stores for pictures and trailers. */
+  OFFLINE?: string;
   /** Shared with the GitHub Action that posts Epic prices (wrangler secret put INGEST_SECRET). */
   INGEST_SECRET?: string;
   /** Comma-separated Google account IDs who can review reported posts (wrangler secret put MODERATORS). */
